@@ -98,6 +98,9 @@ export default function LoginPage() {
                                 style={{ width: "100%", background: "#0D0D14", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, padding: "14px 14px 14px 48px", color: "#fff", outline: "none" }}
                             />
                         </div>
+                        <Link href="/forgot-password" style={{ alignSelf: "flex-end", color: "#9CA3AF", textDecoration: "none", fontSize: 13, marginTop: 4 }}>
+                            ¿Olvidaste tu contraseña?
+                        </Link>
                     </div>
 
                     <button
