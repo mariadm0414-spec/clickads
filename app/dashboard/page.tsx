@@ -7,6 +7,7 @@ import JSZip from "jszip";
 import Link from "next/link";
 import { supabase } from "@/app/lib/supabase";
 import { imageDB } from "@/app/lib/db";
+import { LAYOUTS, SECNAME, layoutOf, ProductPageContent, getImageSlots, buildProductPageHTML, collectSectionExportFiles } from "@/app/lib/productPageBuilder";
 import { toPng, toJpeg } from "html-to-image";
 import { runWithConcurrency } from "@/app/lib/concurrency";
 import { withRetry, RetryableHttpError, parseRetryAfterMs } from "@/app/lib/retry";
@@ -1024,7 +1025,7 @@ ACCIÓN/GESTO: descripción breve de qué hace la persona con el producto, refor
 LO QUE DICE: el diálogo exacto, siguiendo la estructura de ritmo de arriba, fluido y natural.
 Responde SOLO con el guion en ese formato, sin explicaciones adicionales.`;
 
-            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key=${apiKey}`;
             const script: string = await withRetry(async () => {
                 const res = await fetch(url, {
                     method: "POST",
@@ -1911,6 +1912,51 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
     const [researchResults, setResearchResults] = useState<string[] | null>(null);
     const [expandedResearch, setExpandedResearch] = useState<number | null>(0);
     const [researchHistory, setResearchHistory] = useState<{ id: string; name: string; description: string; date: string; results: string[] }[]>([]);
+
+    // Buscar Ángulos States (port de Oh My Ecom, solo estimado por IA por ahora)
+    const [angleName, setAngleName] = useState("");
+    const [angleDescription, setAngleDescription] = useState("");
+    const [angleCountry, setAngleCountry] = useState("Colombia");
+    const [angleCount, setAngleCount] = useState(20);
+    const [angleImage, setAngleImage] = useState<string | null>(null);
+    const [isAngleLoading, setIsAngleLoading] = useState(false);
+    const [angleResults, setAngleResults] = useState<any[] | null>(null);
+    const [angleHistory, setAngleHistory] = useState<{ id: string; name: string; description: string; country: string; date: string; angles: any[] }[]>([]);
+
+    // Comparar Productos States
+    const [compareRows, setCompareRows] = useState<{ name: string; description: string }[]>([{ name: "", description: "" }, { name: "", description: "" }]);
+    const [compareCountry, setCompareCountry] = useState("Colombia");
+    const [compareSalesModel, setCompareSalesModel] = useState<"cod" | "online">("cod");
+    const [isCompareLoading, setIsCompareLoading] = useState(false);
+    const [compareResults, setCompareResults] = useState<{ products: any[]; ganador: string; porQueGana: string } | null>(null);
+    const [compareHistory, setCompareHistory] = useState<{ id: string; date: string; products: any[]; ganador: string }[]>([]);
+
+    // Páginas de Producto States (generador completo + export Shopify)
+    const [pageProjects, setPageProjects] = useState<any[]>([]);
+    const [activePageId, setActivePageId] = useState<string | null>(null);
+    const [pageName, setPageName] = useState("");
+    const [pageAngle, setPageAngle] = useState("");
+    const [pageFacts, setPageFacts] = useState("");
+    const [pageOffer, setPageOffer] = useState("");
+    const [pagePrice, setPagePrice] = useState("");
+    const [pageComparePrice, setPageComparePrice] = useState("");
+    const [pageLang, setPageLang] = useState("Español");
+    const [pageColor, setPageColor] = useState("#8B5CF6");
+    const [pageColor2, setPageColor2] = useState("#FF5A36");
+    const [pageColor3, setPageColor3] = useState("#10B981");
+    const [pageCtaMode, setPageCtaMode] = useState<"wa" | "url">("wa");
+    const [pageCtaValue, setPageCtaValue] = useState("");
+    const [pageProductImage, setPageProductImage] = useState<string | null>(null);
+    const [pageLayoutId, setPageLayoutId] = useState("clasica");
+    const [pageContent, setPageContent] = useState<ProductPageContent | null>(null);
+    const [pageImages, setPageImages] = useState<Record<string, string>>({});
+    const [isPageContentLoading, setIsPageContentLoading] = useState(false);
+    const [isPageImagesLoading, setIsPageImagesLoading] = useState(false);
+    const [pageImageProgress, setPageImageProgress] = useState("");
+    const [editingSectionKey, setEditingSectionKey] = useState<string | null>(null);
+    const [editSectionInstruction, setEditSectionInstruction] = useState("");
+    const [isSectionEditLoading, setIsSectionEditLoading] = useState(false);
+    const [isExportingShopify, setIsExportingShopify] = useState(false);
     const [isEvaluatingWa, setIsEvaluatingWa] = useState(false);
     const [waSimEvaluation, setWaSimEvaluation] = useState<any | null>(null);
     const [waSimMessages, setWaSimMessages] = useState<{ role: 'user' | 'assistant', content: string }[]>([]);
@@ -2029,6 +2075,26 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
         if (savedResearch) {
             try { setResearchHistory(JSON.parse(savedResearch)); } catch (e) { }
         }
+
+        const savedAngles = localStorage.getItem(getUKey("clickads_angles_history"));
+        if (savedAngles) {
+            try { setAngleHistory(JSON.parse(savedAngles)); } catch (e) { }
+        }
+
+        const savedCompare = localStorage.getItem(getUKey("clickads_compare_history"));
+        if (savedCompare) {
+            try { setCompareHistory(JSON.parse(savedCompare)); } catch (e) { }
+        }
+
+        // Cargar Páginas de Producto (IndexedDB, por el peso de las imágenes en base64)
+        const loadPages = async () => {
+            const userId = (user as any).email || "global";
+            try {
+                const idbPages = await imageDB.getProductPages(userId);
+                setPageProjects(idbPages || []);
+            } catch (e) { console.error(e); setPageProjects([]); }
+        };
+        loadPages();
 
         const savedPosts = localStorage.getItem("clickads_community_posts");
         if (savedPosts) {
@@ -3100,6 +3166,328 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
         }
     };
 
+    // ===================== Buscar Ángulos (port Oh My Ecom — estimado por IA) =====================
+    const handleSearchAngles = async () => {
+        if (!angleName.trim()) {
+            setToast({ msg: "Escribe el nombre del producto", type: 'error' });
+            return;
+        }
+        setIsAngleLoading(true);
+        setAngleResults(null);
+        try {
+            const res = await fetch("/api/vertex-ai/angles", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ name: angleName, description: angleDescription, country: angleCountry, count: angleCount, image: angleImage ? angleImage.split(",")[1] : undefined })
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) throw new Error(data.error || "Error buscando ángulos");
+            setAngleResults(data.angles);
+            const newHistory = [{ id: Math.random().toString(), name: angleName, description: angleDescription, country: angleCountry, date: new Date().toLocaleDateString(), angles: data.angles }, ...angleHistory].slice(0, 30);
+            setAngleHistory(newHistory);
+            localStorage.setItem(getUKey("clickads_angles_history"), JSON.stringify(newHistory));
+            setToast({ msg: `${data.angles.length} ángulos encontrados`, type: 'success' });
+        } catch (e: any) {
+            setToast({ msg: e.message, type: 'error' });
+        } finally {
+            setIsAngleLoading(false);
+        }
+    };
+
+    const handleUseAngle = (angle: any) => {
+        setPageName(angleName || pageName);
+        setPageAngle(`${angle.name}: ${angle.hook} — Para ${angle.audience}. Dolor/deseo: ${angle.pain}.`);
+        if (angleImage) setPageProductImage(angleImage);
+        setActiveTab('paginas');
+        setToast({ msg: "Ángulo cargado en Páginas de Producto", type: 'success' });
+    };
+
+    // ===================== Comparar Productos (port Oh My Ecom — estimado por IA) =====================
+    const updateCompareRow = (i: number, field: 'name' | 'description', value: string) => {
+        setCompareRows(prev => prev.map((r, idx) => idx === i ? { ...r, [field]: value } : r));
+    };
+    const addCompareRow = () => {
+        if (compareRows.length >= 5) return;
+        setCompareRows(prev => [...prev, { name: "", description: "" }]);
+    };
+    const removeCompareRow = (i: number) => {
+        if (compareRows.length <= 2) return;
+        setCompareRows(prev => prev.filter((_, idx) => idx !== i));
+    };
+    const handleCompareProducts = async () => {
+        const valid = compareRows.filter(r => r.name.trim());
+        if (valid.length < 2) {
+            setToast({ msg: "Escribe al menos 2 productos para comparar", type: 'error' });
+            return;
+        }
+        setIsCompareLoading(true);
+        setCompareResults(null);
+        try {
+            const res = await fetch("/api/vertex-ai/compare-products", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ products: valid, country: compareCountry, salesModel: compareSalesModel })
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) throw new Error(data.error || "Error comparando productos");
+            setCompareResults({ products: data.products, ganador: data.ganador, porQueGana: data.porQueGana });
+            const newHistory = [{ id: Math.random().toString(), date: new Date().toLocaleDateString(), products: data.products, ganador: data.ganador }, ...compareHistory].slice(0, 30);
+            setCompareHistory(newHistory);
+            localStorage.setItem(getUKey("clickads_compare_history"), JSON.stringify(newHistory));
+            setToast({ msg: "Comparación completada", type: 'success' });
+        } catch (e: any) {
+            setToast({ msg: e.message, type: 'error' });
+        } finally {
+            setIsCompareLoading(false);
+        }
+    };
+
+    // ===================== Páginas de Producto (port Oh My Ecom) =====================
+    const handlePageProductPhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => setPageProductImage(reader.result as string);
+        reader.readAsDataURL(file);
+    };
+
+    const buildPageOptions = () => ({
+        name: pageName,
+        lang: pageLang,
+        cur: "$",
+        color: pageColor,
+        color2: pageColor2,
+        color3: pageColor3,
+        price: pagePrice ? Number(pagePrice.replace(/[^\d.]/g, "")) : undefined,
+        compare: pageComparePrice ? Number(pageComparePrice.replace(/[^\d.]/g, "")) : undefined,
+        cta: pageCtaMode,
+        ctaval: pageCtaValue,
+        pimg: pageProductImage || undefined,
+    });
+
+    const handleGeneratePageContent = async () => {
+        if (!pageName.trim()) {
+            setToast({ msg: "Escribe el nombre del producto", type: 'error' });
+            return;
+        }
+        setIsPageContentLoading(true);
+        setPageContent(null);
+        setPageImages({});
+        try {
+            const res = await fetch("/api/vertex-ai/product-page", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    name: pageName, angle: pageAngle, facts: pageFacts, offer: pageOffer, price: pagePrice, lang: pageLang,
+                    image: pageProductImage ? pageProductImage.split(",")[1] : undefined,
+                })
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) throw new Error(data.error || "Error generando el contenido de la página");
+            setPageContent(data.content);
+            setToast({ msg: "Contenido generado. Generando imágenes...", type: 'success' });
+            await handleGeneratePageImages(data.content);
+        } catch (e: any) {
+            setToast({ msg: e.message, type: 'error' });
+        } finally {
+            setIsPageContentLoading(false);
+        }
+    };
+
+    const generateOnePageImage = async (prompt: string): Promise<string> => {
+        if (!apiKey) throw new Error("Configura tu API Key de Google AI en Ajustes para generar las imágenes de la página");
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image-preview:generateContent?key=${apiKey}`;
+        const parts: any[] = [];
+        if (pageProductImage) {
+            const mimeType = pageProductImage.includes("image/png") ? "image/png" : "image/jpeg";
+            parts.push({ inlineData: { mimeType, data: pageProductImage.split(",")[1] || "" } });
+        }
+        parts.push({ text: prompt });
+        const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ contents: [{ parts }] })
+        });
+        if (!res.ok) {
+            const retryAfterMs = parseRetryAfterMs(res);
+            let message = `Error Gemini (${res.status})`;
+            try { const errData = await res.json(); message = errData?.error?.message || message; } catch { }
+            throw new RetryableHttpError(res.status === 429 ? "Google Rate Limit (429). Espera unos minutos." : message, res.status, retryAfterMs);
+        }
+        const data = await res.json();
+        if (data.error) throw new RetryableHttpError(data.error.message || "Error Gemini", 500);
+        const part = data.candidates?.[0]?.content?.parts?.[0];
+        if (!part?.inlineData) throw new RetryableHttpError("Gemini no devolvió una imagen.", 500);
+        return `data:${part.inlineData.mimeType};base64,${part.inlineData.data}`;
+    };
+
+    const handleGeneratePageImages = async (content: ProductPageContent) => {
+        if (!apiKey) {
+            setToast({ msg: "Configura tu API Key de Google AI en Ajustes para generar las imágenes", type: 'error' });
+            return;
+        }
+        const slots = getImageSlots(content);
+        if (!slots.length) return;
+        setIsPageImagesLoading(true);
+        let done = 0;
+        setPageImageProgress(`Generando imagen 0/${slots.length}`);
+        let failed = 0;
+        try {
+            await runWithConcurrency(slots, async (slot) => {
+                try {
+                    await withRetry(async () => {
+                        const url = await generateOnePageImage(slot.prompt);
+                        setPageImages(prev => ({ ...prev, [slot.key]: url }));
+                    }, { maxRetries: 2, baseDelayMs: 1500 });
+                } catch (err) {
+                    failed += 1;
+                    console.error(`Imagen "${slot.label}" falló:`, err);
+                } finally {
+                    done += 1;
+                    setPageImageProgress(`Generando imagen ${done}/${slots.length}`);
+                }
+            }, BATCH_CONCURRENCY);
+            setToast({ msg: failed === 0 ? "Todas las imágenes generadas" : `${slots.length - failed}/${slots.length} imágenes generadas (${failed} con error, usa Reintentar)`, type: failed === 0 ? 'success' : 'error' });
+        } finally {
+            setIsPageImagesLoading(false);
+            setPageImageProgress("");
+        }
+    };
+
+    const handleRetryPageImage = async (slotKey: string) => {
+        if (!pageContent) return;
+        const slot = getImageSlots(pageContent).find(s => s.key === slotKey);
+        if (!slot) return;
+        setPageImageProgress(`Reintentando "${slot.label}"...`);
+        try {
+            const url = await withRetry(() => generateOnePageImage(slot.prompt), { maxRetries: 2, baseDelayMs: 1500 });
+            setPageImages(prev => ({ ...prev, [slotKey]: url }));
+            setToast({ msg: "Imagen actualizada", type: 'success' });
+        } catch (e: any) {
+            setToast({ msg: e.message || "Error al reintentar la imagen", type: 'error' });
+        } finally {
+            setPageImageProgress("");
+        }
+    };
+
+    const handleEditSection = async (sectionKey: string) => {
+        if (!pageContent || !editSectionInstruction.trim()) return;
+        setIsSectionEditLoading(true);
+        try {
+            const res = await fetch("/api/vertex-ai/product-page", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ name: pageName, editSectionKey: sectionKey, editInstruction: editSectionInstruction, currentContent: pageContent })
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) throw new Error(data.error || "Error modificando la sección");
+            setPageContent(prev => prev ? { ...prev, [sectionKey]: data.section } : prev);
+            setEditingSectionKey(null);
+            setEditSectionInstruction("");
+            setToast({ msg: "Sección actualizada", type: 'success' });
+        } catch (e: any) {
+            setToast({ msg: e.message, type: 'error' });
+        } finally {
+            setIsSectionEditLoading(false);
+        }
+    };
+
+    const handleSavePageProject = async () => {
+        if (!pageContent) return;
+        const userId = (user as any)?.email || "global";
+        const id = activePageId || Date.now().toString();
+        const project = {
+            id, name: pageName, angle: pageAngle, facts: pageFacts, offer: pageOffer, price: pagePrice, compare: pageComparePrice,
+            lang: pageLang, color: pageColor, color2: pageColor2, color3: pageColor3, ctaMode: pageCtaMode, ctaValue: pageCtaValue,
+            productImage: pageProductImage, layoutId: pageLayoutId, content: pageContent, images: pageImages, date: new Date().toLocaleDateString(),
+        };
+        const newList = [project, ...pageProjects.filter(p => p.id !== id)];
+        setPageProjects(newList);
+        setActivePageId(id);
+        try {
+            await imageDB.saveProductPages(userId, newList);
+            setToast({ msg: "Página guardada", type: 'success' });
+        } catch (e) {
+            setToast({ msg: "No se pudo guardar (puede que el navegador se haya quedado sin espacio)", type: 'error' });
+        }
+    };
+
+    const handleOpenPageProject = (id: string) => {
+        const p = pageProjects.find(x => x.id === id);
+        if (!p) return;
+        setActivePageId(p.id);
+        setPageName(p.name || "");
+        setPageAngle(p.angle || "");
+        setPageFacts(p.facts || "");
+        setPageOffer(p.offer || "");
+        setPagePrice(p.price || "");
+        setPageComparePrice(p.compare || "");
+        setPageLang(p.lang || "Español");
+        setPageColor(p.color || "#8B5CF6");
+        setPageColor2(p.color2 || "#FF5A36");
+        setPageColor3(p.color3 || "#10B981");
+        setPageCtaMode(p.ctaMode || "wa");
+        setPageCtaValue(p.ctaValue || "");
+        setPageProductImage(p.productImage || null);
+        setPageLayoutId(p.layoutId || "clasica");
+        setPageContent(p.content || null);
+        setPageImages(p.images || {});
+    };
+
+    const handleNewPageProject = () => {
+        setActivePageId(null);
+        setPageName(""); setPageAngle(""); setPageFacts(""); setPageOffer(""); setPagePrice(""); setPageComparePrice("");
+        setPageLang("Español"); setPageColor("#8B5CF6"); setPageColor2("#FF5A36"); setPageColor3("#10B981");
+        setPageCtaMode("wa"); setPageCtaValue(""); setPageProductImage(null); setPageLayoutId("clasica");
+        setPageContent(null); setPageImages({});
+    };
+
+    const handleDeletePageProject = async (id: string) => {
+        const userId = (user as any)?.email || "global";
+        const newList = pageProjects.filter(p => p.id !== id);
+        setPageProjects(newList);
+        if (activePageId === id) handleNewPageProject();
+        try { await imageDB.saveProductPages(userId, newList); } catch (e) { console.error(e); }
+    };
+
+    const handleDownloadPageHTML = () => {
+        if (!pageContent) return;
+        const { css, html } = buildProductPageHTML(pageContent, pageImages, buildPageOptions(), pageLayoutId);
+        const fullDoc = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${pageName || "Página de producto"}</title><style>body{margin:0}${css}</style></head><body>${html}</body></html>`;
+        const blob = new Blob([fullDoc], { type: "text/html" });
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = `${(pageName || "pagina-producto").replace(/[^a-z0-9]/gi, '_').toLowerCase()}.html`;
+        link.click();
+        setToast({ msg: "HTML descargado", type: 'success' });
+    };
+
+    const handleExportShopify = async () => {
+        if (!pageContent) return;
+        setIsExportingShopify(true);
+        try {
+            const { files, missing } = await collectSectionExportFiles(pageContent, pageImages, buildPageOptions(), pageLayoutId, pageProductImage || undefined);
+            if (missing.length > 0) {
+                setToast({ msg: `Faltan ${missing.length} imagen(es) por generar: ${missing.slice(0, 3).join(", ")}${missing.length > 3 ? "…" : ""}. Genera o reintenta esas imágenes antes de exportar.`, type: 'error' });
+                return;
+            }
+            const zip = new JSZip();
+            for (const f of files) {
+                if (typeof f.data === "string") zip.file(f.name, f.data);
+                else zip.file(f.name, f.data);
+            }
+            const content = await zip.generateAsync({ type: "blob" });
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(content);
+            link.download = `${(pageName || "pagina-producto").replace(/[^a-z0-9]/gi, '_').toLowerCase()}_shopify.zip`;
+            link.click();
+            setToast({ msg: "ZIP para Shopify descargado", type: 'success' });
+        } catch (e: any) {
+            setToast({ msg: e.message || "Error exportando a Shopify", type: 'error' });
+        } finally {
+            setIsExportingShopify(false);
+        }
+    };
 
     const handleObjections = async () => {
         if (!objectionProductName.trim()) {
@@ -3551,6 +3939,9 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
                     <div className={`nav-item ${activeTab === 'photo_studio' ? 'active' : ''}`} onClick={() => setActiveTab('photo_studio')}><Camera size={18} /> Photo Studio</div>
                     <div className={`nav-item ${activeTab === 'research' ? 'active' : ''}`} onClick={() => setActiveTab('research')}><Search size={18} /> Investigación de Producto <span style={{ fontSize: 9, background: "#8B5CF6", color: "#fff", padding: "2px 6px", borderRadius: 4, marginLeft: 8, fontWeight: 900 }}>NUEVO</span></div>
                     <div className={`nav-item ${activeTab === 'objections' ? 'active' : ''}`} onClick={() => setActiveTab('objections')}><ShieldOff size={18} /> Destructor de Objeciones <span style={{ fontSize: 9, background: "#EF4444", color: "#fff", padding: "2px 6px", borderRadius: 4, marginLeft: 8, fontWeight: 900 }}>PRO</span></div>
+                    <div className={`nav-item ${activeTab === 'angulos' ? 'active' : ''}`} onClick={() => { setActiveTab('angulos'); setActiveProjectId(null); }}><TrendingUp size={18} /> Buscar Ángulos <span style={{ fontSize: 9, background: "#10B981", color: "#fff", padding: "2px 6px", borderRadius: 4, marginLeft: 8, fontWeight: 900 }}>NUEVO</span></div>
+                    <div className={`nav-item ${activeTab === 'comparador' ? 'active' : ''}`} onClick={() => { setActiveTab('comparador'); setActiveProjectId(null); }}><Target size={18} /> Comparar Productos <span style={{ fontSize: 9, background: "#10B981", color: "#fff", padding: "2px 6px", borderRadius: 4, marginLeft: 8, fontWeight: 900 }}>NUEVO</span></div>
+                    <div className={`nav-item ${activeTab === 'paginas' ? 'active' : ''}`} onClick={() => { setActiveTab('paginas'); setActiveProjectId(null); }}><Globe size={18} /> Páginas de Producto <span style={{ fontSize: 9, background: "#EC4899", color: "#fff", padding: "2px 6px", borderRadius: 4, marginLeft: 8, fontWeight: 900 }}>NUEVO</span></div>
 
 
                     <div className={`nav-item ${activeTab === 'library' ? 'active' : ''}`} onClick={() => setActiveTab('library')}><Bookmark size={18} /> Mi Biblioteca</div>
@@ -3765,6 +4156,33 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
                                     <div>
                                         <div style={{ fontWeight: 800 }}>Video UGC (Veo)</div>
                                         <div style={{ fontSize: 11, color: "#6B7280" }}>Video selfie con producto en mano</div>
+                                    </div>
+                                </div>
+                                <div className="home-tool-card" onClick={() => setActiveTab('angulos')}>
+                                    <div style={{ width: 44, height: 44, borderRadius: 12, background: "rgba(16, 185, 129, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#10B981" }}>
+                                        <TrendingUp size={24} />
+                                    </div>
+                                    <div>
+                                        <div style={{ fontWeight: 800 }}>Buscar Ángulos</div>
+                                        <div style={{ fontSize: 11, color: "#6B7280" }}>Ángulos de venta ganadores</div>
+                                    </div>
+                                </div>
+                                <div className="home-tool-card" onClick={() => setActiveTab('comparador')}>
+                                    <div style={{ width: 44, height: 44, borderRadius: 12, background: "rgba(139, 92, 246, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#8B5CF6" }}>
+                                        <Target size={24} />
+                                    </div>
+                                    <div>
+                                        <div style={{ fontWeight: 800 }}>Comparar Productos</div>
+                                        <div style={{ fontSize: 11, color: "#6B7280" }}>¿Cuál lanzo primero?</div>
+                                    </div>
+                                </div>
+                                <div className="home-tool-card" onClick={() => setActiveTab('paginas')}>
+                                    <div style={{ width: 44, height: 44, borderRadius: 12, background: "rgba(236, 72, 153, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#EC4899" }}>
+                                        <Globe size={24} />
+                                    </div>
+                                    <div>
+                                        <div style={{ fontWeight: 800 }}>Páginas de Producto</div>
+                                        <div style={{ fontSize: 11, color: "#6B7280" }}>Página completa + export Shopify</div>
                                     </div>
                                 </div>
                             </div>
@@ -6676,7 +7094,337 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
                     </div>
                 )}
 
+                {activeTab === 'angulos' && (
+                    <div style={{ width: "100%" }} className="anim-in">
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 32, gap: 24 }}>
+                            <div style={{ flex: 1 }}>
+                                <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 8, display: "flex", alignItems: "center", gap: 12 }}>
+                                    <TrendingUp size={28} color="#10B981" /> Buscar Ángulos
+                                </h1>
+                                <p style={{ color: "#9CA3AF" }}>Encuentra ángulos de venta ganadores para tu producto. Puntajes estimados por IA.</p>
+                            </div>
+                        </div>
 
+                        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 40, alignItems: "start" }}>
+                            <div className="glass-card" style={{ padding: 40 }}>
+                                <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+                                    <div>
+                                        <label style={{ display: "block", fontSize: 11, fontWeight: 900, color: "#10B981", marginBottom: 12, textTransform: "uppercase" }}>Producto</label>
+                                        <input className="input-field" placeholder="Ej: Gomitas de magnesio para dormir" value={angleName} onChange={(e) => setAngleName(e.target.value)} />
+                                    </div>
+                                    <div>
+                                        <label style={{ display: "block", fontSize: 11, fontWeight: 900, color: "#10B981", marginBottom: 12, textTransform: "uppercase" }}>¿Qué es y para quién? (opcional)</label>
+                                        <textarea className="input-field" placeholder="Datos reales del producto..." style={{ height: 100 }} value={angleDescription} onChange={(e) => setAngleDescription(e.target.value)} />
+                                    </div>
+                                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+                                        <div>
+                                            <label style={{ display: "block", fontSize: 11, fontWeight: 900, color: "#10B981", marginBottom: 12, textTransform: "uppercase" }}>País</label>
+                                            <select className="input-field" value={angleCountry} onChange={(e) => setAngleCountry(e.target.value)}>
+                                                {["Colombia", "México", "Perú", "Chile", "Ecuador", "Argentina", "España", "Estados Unidos"].map(c => <option key={c} value={c}>{c}</option>)}
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label style={{ display: "block", fontSize: 11, fontWeight: 900, color: "#10B981", marginBottom: 12, textTransform: "uppercase" }}>Cantidad</label>
+                                            <select className="input-field" value={angleCount} onChange={(e) => setAngleCount(Number(e.target.value))}>
+                                                <option value={20}>20</option><option value={12}>12</option><option value={8}>8</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label style={{ display: "block", fontSize: 11, fontWeight: 900, color: "#10B981", marginBottom: 12, textTransform: "uppercase" }}>Foto del producto (opcional)</label>
+                                        <div style={{ border: "2px dashed rgba(255,255,255,0.1)", borderRadius: 16, height: 100, position: "relative", overflow: "hidden" }}>
+                                            <input type="file" accept="image/*" onChange={(e) => { const f = e.target.files?.[0]; if (f) { const r = new FileReader(); r.onload = () => setAngleImage(r.result as string); r.readAsDataURL(f); } }} style={{ position: "absolute", inset: 0, opacity: 0, cursor: "pointer", zIndex: 10 }} />
+                                            {angleImage ? <img src={angleImage} style={{ width: "100%", height: "100%", objectFit: "contain" }} /> : <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%", opacity: 0.3 }}><UploadCloud /></div>}
+                                        </div>
+                                    </div>
+                                    <button className="btn-primary" style={{ width: "100%", justifyContent: "center", height: 60, fontSize: 18, background: "#10B981" }} onClick={handleSearchAngles} disabled={isAngleLoading}>
+                                        {isAngleLoading ? <Loader2 className="animate-spin" /> : <><TrendingUp /> BUSCAR ÁNGULOS</>}
+                                    </button>
+                                    <p style={{ fontSize: 11, color: "#6B7280" }}>Los puntajes son una estimación de IA (no miden anuncios reales en Meta Ad Library todavía).</p>
+                                </div>
+                            </div>
+
+                            <div className="glass-card" style={{ padding: 40, minHeight: 400 }}>
+                                <h3 style={{ fontSize: 18, fontWeight: 800, marginBottom: 24 }}>Búsquedas recientes</h3>
+                                <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                                    {angleHistory.length > 0 ? angleHistory.map(item => (
+                                        <div key={item.id} onClick={() => { setAngleResults(item.angles); setAngleName(item.name); setAngleDescription(item.description); setAngleCountry(item.country); }} className="home-proj-row" style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.05)" }}>
+                                            <div style={{ flex: 1 }}><div style={{ fontWeight: 800 }}>{item.name}</div><div style={{ fontSize: 11, color: "#4B5563" }}>{item.date}</div></div>
+                                            <ChevronRight size={18} color="#4B5563" />
+                                        </div>
+                                    )) : <div style={{ textAlign: "center", opacity: 0.3, marginTop: 60 }}><TrendingUp size={48} style={{ margin: "0 auto 16px" }} /><p>Aún no has buscado ángulos</p></div>}
+                                </div>
+                            </div>
+                        </div>
+
+                        {angleResults && (
+                            <div style={{ marginTop: 40 }}>
+                                <h2 style={{ fontSize: 22, fontWeight: 900, marginBottom: 20 }}>{angleResults.length} ángulos encontrados</h2>
+                                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))", gap: 20 }}>
+                                    {angleResults.map((a, i) => (
+                                        <div key={i} className="glass-card anim-in" style={{ padding: 24 }}>
+                                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "start", marginBottom: 10 }}>
+                                                <h3 style={{ fontSize: 16, fontWeight: 900 }}>{a.name}</h3>
+                                                <div style={{ background: "rgba(16,185,129,0.1)", color: "#10B981", padding: "4px 10px", borderRadius: 100, fontSize: 12, fontWeight: 900 }}>{a.total}/100</div>
+                                            </div>
+                                            <p style={{ fontSize: 13, color: "#D1D5DB", fontStyle: "italic", marginBottom: 10 }}>"{a.hook}"</p>
+                                            <p style={{ fontSize: 11, color: "#9CA3AF", marginBottom: 14 }}><b>Público:</b> {a.audience} · <b>Dolor:</b> {a.pain}</p>
+                                            <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 16 }}>
+                                                {[["Impulso", a.impulso], ["Necesidad", a.necesidad], ["Tamaño público", a.tamanoPublico], ["Facilidad Meta", a.facilidadMeta]].map(([label, v]: any) => (
+                                                    <div key={label} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                                                        <span style={{ fontSize: 10, color: "#6B7280", width: 100 }}>{label}</span>
+                                                        <div style={{ flex: 1, height: 6, background: "rgba(255,255,255,0.05)", borderRadius: 3 }}><div style={{ width: `${v}%`, height: "100%", background: "#10B981", borderRadius: 3 }} /></div>
+                                                        <span style={{ fontSize: 10, fontWeight: 800, width: 24 }}>{v}</span>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                            <div style={{ fontSize: 10, color: "#6B7280", marginBottom: 12 }}>Estimado por IA</div>
+                                            <button className="btn-primary" style={{ width: "100%", justifyContent: "center", background: "rgba(255,255,255,0.05)", border: "1px solid #10B981", color: "#10B981" }} onClick={() => handleUseAngle(a)}>Usar este ángulo</button>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                )}
+
+                {activeTab === 'comparador' && (
+                    <div style={{ width: "100%" }} className="anim-in">
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 32, gap: 24 }}>
+                            <div style={{ flex: 1 }}>
+                                <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 8, display: "flex", alignItems: "center", gap: 12 }}>
+                                    <Target size={28} color="#8B5CF6" /> Comparar Productos
+                                </h1>
+                                <p style={{ color: "#9CA3AF" }}>Escribe de 2 a 5 productos y te digo cuál tiene más probabilidad de vender primero.</p>
+                            </div>
+                        </div>
+
+                        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 40, alignItems: "start" }}>
+                            <div className="glass-card" style={{ padding: 40 }}>
+                                <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+                                    {compareRows.map((row, i) => (
+                                        <div key={i} style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                                            <span style={{ fontSize: 11, fontWeight: 900, color: "#8B5CF6", width: 20 }}>{i + 1}</span>
+                                            <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 6 }}>
+                                                <input className="input-field" placeholder={`Producto ${i + 1} (ej: corrector de postura)`} value={row.name} onChange={(e) => updateCompareRow(i, 'name', e.target.value)} />
+                                                <input className="input-field" placeholder="Precio o detalle (opcional)" value={row.description} onChange={(e) => updateCompareRow(i, 'description', e.target.value)} />
+                                            </div>
+                                            {compareRows.length > 2 && <button onClick={() => removeCompareRow(i)} style={{ background: "none", border: "none", color: "#6B7280", cursor: "pointer" }}><X size={16} /></button>}
+                                        </div>
+                                    ))}
+                                    {compareRows.length < 5 && <button className="btn-primary" style={{ background: "rgba(255,255,255,0.05)", border: "1px dashed rgba(255,255,255,0.1)" }} onClick={addCompareRow}><Plus size={16} /> Agregar producto</button>}
+                                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginTop: 8 }}>
+                                        <div>
+                                            <label style={{ display: "block", fontSize: 11, fontWeight: 900, color: "#8B5CF6", marginBottom: 12, textTransform: "uppercase" }}>País</label>
+                                            <select className="input-field" value={compareCountry} onChange={(e) => setCompareCountry(e.target.value)}>
+                                                {["Colombia", "México", "Perú", "Chile", "Ecuador", "Guatemala", "España"].map(c => <option key={c} value={c}>{c}</option>)}
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label style={{ display: "block", fontSize: 11, fontWeight: 900, color: "#8B5CF6", marginBottom: 12, textTransform: "uppercase" }}>Modelo de venta</label>
+                                            <select className="input-field" value={compareSalesModel} onChange={(e) => setCompareSalesModel(e.target.value as any)}>
+                                                <option value="cod">Contraentrega</option><option value="online">Pago en línea</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <button className="btn-primary" style={{ width: "100%", justifyContent: "center", height: 60, fontSize: 18 }} onClick={handleCompareProducts} disabled={isCompareLoading}>
+                                        {isCompareLoading ? <Loader2 className="animate-spin" /> : <><Target /> COMPARAR PRODUCTOS</>}
+                                    </button>
+                                    <p style={{ fontSize: 11, color: "#6B7280" }}>Los puntajes son una estimación de IA (no miden anuncios reales en Meta Ad Library todavía).</p>
+                                </div>
+                            </div>
+                            <div className="glass-card" style={{ padding: 40, minHeight: 400 }}>
+                                <h3 style={{ fontSize: 18, fontWeight: 800, marginBottom: 24 }}>Comparaciones recientes</h3>
+                                <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                                    {compareHistory.length > 0 ? compareHistory.map(item => (
+                                        <div key={item.id} onClick={() => setCompareResults({ products: item.products, ganador: item.ganador, porQueGana: "" })} className="home-proj-row" style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.05)" }}>
+                                            <div style={{ flex: 1 }}><div style={{ fontWeight: 800 }}>{item.products.map((p: any) => p.name).join(" vs ")}</div><div style={{ fontSize: 11, color: "#4B5563" }}>{item.date} · Ganador: {item.ganador}</div></div>
+                                            <ChevronRight size={18} color="#4B5563" />
+                                        </div>
+                                    )) : <div style={{ textAlign: "center", opacity: 0.3, marginTop: 60 }}><Target size={48} style={{ margin: "0 auto 16px" }} /><p>Aún no has comparado productos</p></div>}
+                                </div>
+                            </div>
+                        </div>
+
+                        {compareResults && (
+                            <div style={{ marginTop: 40 }}>
+                                <div className="glass-card" style={{ padding: 24, marginBottom: 24, border: "2px solid #8B5CF6", display: "flex", alignItems: "center", gap: 16 }}>
+                                    <Award size={32} color="#8B5CF6" />
+                                    <div><div style={{ fontSize: 11, color: "#8B5CF6", fontWeight: 900, textTransform: "uppercase" }}>Recomendado para lanzar primero</div><div style={{ fontSize: 20, fontWeight: 900 }}>{compareResults.ganador}</div>{compareResults.porQueGana && <div style={{ fontSize: 13, color: "#9CA3AF", marginTop: 4 }}>{compareResults.porQueGana}</div>}</div>
+                                </div>
+                                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: 20 }}>
+                                    {compareResults.products.map((p, i) => (
+                                        <div key={i} className="glass-card" style={{ padding: 24, border: p.name === compareResults.ganador ? "2px solid #8B5CF6" : undefined }}>
+                                            <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 10 }}>
+                                                <h3 style={{ fontSize: 16, fontWeight: 900 }}>{p.name}</h3>
+                                                <div style={{ background: "rgba(139,92,246,0.1)", color: "#8B5CF6", padding: "4px 10px", borderRadius: 100, fontSize: 12, fontWeight: 900 }}>{p.puntajeFinal}/100</div>
+                                            </div>
+                                            {p.notas && <p style={{ fontSize: 12, color: "#9CA3AF", marginBottom: 12 }}>{p.notas}</p>}
+                                            <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 12 }}>
+                                                {[["Impulsividad", p.impulsividad], ["Facilidad anuncio", p.facilidadAnuncio], ["Entrega estimada", p.entregaEstimada], ["Demanda estimada", p.demandaEstimada]].map(([label, v]: any) => (
+                                                    <div key={label} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                                                        <span style={{ fontSize: 10, color: "#6B7280", width: 110 }}>{label}</span>
+                                                        <div style={{ flex: 1, height: 6, background: "rgba(255,255,255,0.05)", borderRadius: 3 }}><div style={{ width: `${v}%`, height: "100%", background: "#8B5CF6", borderRadius: 3 }} /></div>
+                                                        <span style={{ fontSize: 10, fontWeight: 800, width: 24 }}>{v}</span>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                            {p.angulosSugeridos?.length > 0 && <div style={{ fontSize: 11, color: "#9CA3AF" }}><b>Ángulos sugeridos:</b> {p.angulosSugeridos.join(", ")}</div>}
+                                            <div style={{ fontSize: 10, color: "#6B7280", marginTop: 10 }}>Estimado por IA</div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                )}
+
+                {activeTab === 'paginas' && (
+                    <div style={{ width: "100%" }} className="anim-in">
+                        {!activePageId && !pageContent ? (
+                            <>
+                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 32 }}>
+                                    <div>
+                                        <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 8, display: "flex", alignItems: "center", gap: 12 }}><Globe size={28} color="#EC4899" /> Páginas de Producto</h1>
+                                        <p style={{ color: "#9CA3AF" }}>Página de producto completa con 10 estructuras, edición por IA y export a Shopify.</p>
+                                    </div>
+                                </div>
+                                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 24 }}>
+                                    <div onClick={handleNewPageProject} className="project-card" style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, border: "2px dashed rgba(236,72,153,0.3)", cursor: "pointer" }}>
+                                        <Plus size={24} /> <span style={{ fontWeight: 800 }}>Nueva página</span>
+                                    </div>
+                                    {pageProjects.map((p) => (
+                                        <div key={p.id} className="project-card" style={{ cursor: "pointer", position: "relative" }}>
+                                            <div onClick={() => handleOpenPageProject(p.id)}>
+                                                <div style={{ width: 32, height: 32, background: p.color || "#EC4899", borderRadius: 8, marginBottom: 16 }} />
+                                                <h3 style={{ fontSize: 16, fontWeight: 800 }}>{p.name}</h3>
+                                                <p style={{ fontSize: 11, color: "#9CA3AF", marginTop: 4 }}>{p.date}</p>
+                                            </div>
+                                            <button onClick={() => handleDeletePageProject(p.id)} style={{ position: "absolute", top: 12, right: 12, background: "rgba(0,0,0,0.3)", border: "none", borderRadius: 8, padding: 6, cursor: "pointer", color: "#EF4444" }}><Trash2 size={14} /></button>
+                                        </div>
+                                    ))}
+                                </div>
+                            </>
+                        ) : (
+                            <div>
+                                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 24, alignItems: "center" }}>
+                                    <button onClick={handleNewPageProject} style={{ color: "#9CA3AF", background: "none", border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: 8, fontWeight: 700 }}><ArrowLeft size={16} /> Mis páginas</button>
+                                    <div style={{ display: "flex", gap: 10 }}>
+                                        <button className="btn-primary" style={{ background: "rgba(255,255,255,0.05)", border: "1px solid #EC4899", color: "#EC4899" }} onClick={handleSavePageProject} disabled={!pageContent}><Save size={16} /> Guardar</button>
+                                        <button className="btn-primary" style={{ background: "rgba(255,255,255,0.05)", border: "1px solid #EC4899", color: "#EC4899" }} onClick={handleDownloadPageHTML} disabled={!pageContent}><Download size={16} /> HTML</button>
+                                        <button className="btn-primary" onClick={handleExportShopify} disabled={!pageContent || isExportingShopify}>{isExportingShopify ? <Loader2 className="animate-spin" size={16} /> : <><Download size={16} /> Exportar Shopify</>}</button>
+                                    </div>
+                                </div>
+
+                                <div style={{ display: "grid", gridTemplateColumns: "400px 1fr", gap: 32, alignItems: "start" }}>
+                                    <div className="glass-card" style={{ padding: 32, display: "flex", flexDirection: "column", gap: 20 }}>
+                                        <div>
+                                            <label style={{ display: "block", fontSize: 11, fontWeight: 900, color: "#EC4899", marginBottom: 10, textTransform: "uppercase" }}>Producto</label>
+                                            <input className="input-field" placeholder="Nombre del producto" value={pageName} onChange={(e) => setPageName(e.target.value)} />
+                                        </div>
+                                        <div>
+                                            <label style={{ display: "block", fontSize: 11, fontWeight: 900, color: "#EC4899", marginBottom: 10, textTransform: "uppercase" }}>Ángulo de venta</label>
+                                            <textarea className="input-field" style={{ height: 70 }} placeholder="Ej: viene de 'Usar este ángulo' en Buscar Ángulos" value={pageAngle} onChange={(e) => setPageAngle(e.target.value)} />
+                                        </div>
+                                        <div>
+                                            <label style={{ display: "block", fontSize: 11, fontWeight: 900, color: "#EC4899", marginBottom: 10, textTransform: "uppercase" }}>Hechos reales (opcional)</label>
+                                            <textarea className="input-field" style={{ height: 70 }} placeholder="Ingredientes, garantía real, tiempos de envío..." value={pageFacts} onChange={(e) => setPageFacts(e.target.value)} />
+                                        </div>
+                                        <div style={{ border: "2px dashed rgba(255,255,255,0.1)", borderRadius: 16, height: 140, position: "relative", overflow: "hidden" }}>
+                                            <input type="file" accept="image/*" onChange={handlePageProductPhotoChange} style={{ position: "absolute", inset: 0, opacity: 0, cursor: "pointer", zIndex: 10 }} />
+                                            {pageProductImage ? <img src={pageProductImage} style={{ width: "100%", height: "100%", objectFit: "contain" }} /> : <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", height: "100%", gap: 8, opacity: 0.3 }}><UploadCloud /><span>Sube la foto del producto</span></div>}
+                                        </div>
+                                        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+                                            <input className="input-field" placeholder="Precio (ej: 89900)" value={pagePrice} onChange={(e) => setPagePrice(e.target.value)} />
+                                            <input className="input-field" placeholder="Precio tachado (opcional)" value={pageComparePrice} onChange={(e) => setPageComparePrice(e.target.value)} />
+                                        </div>
+                                        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+                                            <input className="input-field" placeholder="Oferta (opcional)" value={pageOffer} onChange={(e) => setPageOffer(e.target.value)} />
+                                            <select className="input-field" value={pageLang} onChange={(e) => setPageLang(e.target.value)}>
+                                                <option>Español</option><option>Inglés</option><option>Portugués</option>
+                                            </select>
+                                        </div>
+                                        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+                                            <select className="input-field" value={pageCtaMode} onChange={(e) => setPageCtaMode(e.target.value as any)}>
+                                                <option value="wa">Botón a WhatsApp</option><option value="url">Botón a un link</option>
+                                            </select>
+                                            <input className="input-field" placeholder={pageCtaMode === 'wa' ? "Número con indicativo" : "https://..."} value={pageCtaValue} onChange={(e) => setPageCtaValue(e.target.value)} />
+                                        </div>
+                                        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10 }}>
+                                            <div><label style={{ fontSize: 10, color: "#6B7280" }}>Color 1</label><input type="color" value={pageColor} onChange={(e) => setPageColor(e.target.value)} style={{ width: "100%", height: 36, border: "none", borderRadius: 8, background: "none" }} /></div>
+                                            <div><label style={{ fontSize: 10, color: "#6B7280" }}>Color 2</label><input type="color" value={pageColor2} onChange={(e) => setPageColor2(e.target.value)} style={{ width: "100%", height: 36, border: "none", borderRadius: 8, background: "none" }} /></div>
+                                            <div><label style={{ fontSize: 10, color: "#6B7280" }}>Color 3</label><input type="color" value={pageColor3} onChange={(e) => setPageColor3(e.target.value)} style={{ width: "100%", height: 36, border: "none", borderRadius: 8, background: "none" }} /></div>
+                                        </div>
+                                        <button className="btn-primary" style={{ width: "100%", justifyContent: "center", height: 56, background: "#EC4899" }} onClick={handleGeneratePageContent} disabled={isPageContentLoading || isPageImagesLoading}>
+                                            {isPageContentLoading ? <Loader2 className="animate-spin" /> : <><Sparkles /> {pageContent ? "Regenerar contenido" : "Generar página con IA"}</>}
+                                        </button>
+                                        {isPageImagesLoading && <p style={{ fontSize: 12, color: "#EC4899", textAlign: "center" }}>{pageImageProgress}</p>}
+
+                                        {pageContent && (
+                                            <div>
+                                                <label style={{ display: "block", fontSize: 11, fontWeight: 900, color: "#EC4899", margin: "12px 0 10px", textTransform: "uppercase" }}>Estructura ({LAYOUTS.length} disponibles)</label>
+                                                <div style={{ display: "flex", flexDirection: "column", gap: 8, maxHeight: 280, overflowY: "auto" }}>
+                                                    {LAYOUTS.map(l => (
+                                                        <button key={l.id} onClick={() => setPageLayoutId(l.id)} style={{ textAlign: "left", padding: 12, borderRadius: 12, cursor: "pointer", border: pageLayoutId === l.id ? "2px solid #EC4899" : "1px solid rgba(255,255,255,0.08)", background: pageLayoutId === l.id ? "rgba(236,72,153,0.08)" : "transparent", color: "#fff" }}>
+                                                            <div style={{ fontWeight: 800, fontSize: 13 }}>{l.name}</div>
+                                                            <div style={{ fontSize: 11, color: "#9CA3AF" }}>{l.best}</div>
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    <div>
+                                        {pageContent ? (
+                                            <>
+                                                <div style={{ display: "flex", justifyContent: "center", marginBottom: 20 }}>
+                                                    <div style={{ width: 390, maxWidth: "100%", border: "8px solid #111", borderRadius: 32, overflow: "hidden", background: "#fff" }}>
+                                                        <iframe
+                                                            title="Vista previa"
+                                                            style={{ width: "100%", height: 700, border: 0 }}
+                                                            srcDoc={(() => { const { css, html } = buildProductPageHTML(pageContent, pageImages, buildPageOptions(), pageLayoutId); return `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0}${css}</style></head><body>${html}</body></html>`; })()}
+                                                        />
+                                                    </div>
+                                                </div>
+                                                <div className="glass-card" style={{ padding: 24 }}>
+                                                    <h3 style={{ fontSize: 16, fontWeight: 800, marginBottom: 16 }}>Secciones de esta estructura</h3>
+                                                    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                                                        {layoutOf(pageLayoutId).order.map((key) => (
+                                                            <div key={key} style={{ border: "1px solid rgba(255,255,255,0.06)", borderRadius: 12, padding: 14 }}>
+                                                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                                                                    <span style={{ fontWeight: 700, fontSize: 13 }}>{SECNAME[key] || key}</span>
+                                                                    <div style={{ display: "flex", gap: 8 }}>
+                                                                        {getImageSlots(pageContent).some(s => key === 'pain' ? s.key === 'pain' : key === 'lhero' ? s.key === 'hero' : key === 'timeline' ? s.key === 'timeline' : key === 'benefits_grid' ? s.key === 'benefits' : key === 'final' ? s.key === 'final' : key === 'signals' ? s.key.startsWith('sig') : key === 'tried' ? s.key.startsWith('tr') : false) && (
+                                                                            <button onClick={() => { const slot = getImageSlots(pageContent).find(s => key === 'pain' ? s.key === 'pain' : key === 'lhero' ? s.key === 'hero' : key === 'timeline' ? s.key === 'timeline' : key === 'benefits_grid' ? s.key === 'benefits' : key === 'final' ? s.key === 'final' : s.key.startsWith(key === 'signals' ? 'sig' : 'tr')); if (slot) handleRetryPageImage(slot.key); }} style={{ background: "none", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, padding: "4px 10px", fontSize: 11, color: "#9CA3AF", cursor: "pointer" }}>↻ Reintentar imagen</button>
+                                                                        )}
+                                                                        <button onClick={() => setEditingSectionKey(editingSectionKey === key ? null : key)} style={{ background: "none", border: "1px solid #EC4899", borderRadius: 8, padding: "4px 10px", fontSize: 11, color: "#EC4899", cursor: "pointer" }}>Modificar</button>
+                                                                    </div>
+                                                                </div>
+                                                                {editingSectionKey === key && (
+                                                                    <div style={{ marginTop: 10, display: "flex", gap: 8 }}>
+                                                                        <input className="input-field" placeholder="¿Qué debería cambiar en esta sección?" value={editSectionInstruction} onChange={(e) => setEditSectionInstruction(e.target.value)} style={{ marginBottom: 0 }} />
+                                                                        <button className="btn-primary" style={{ padding: "0 16px" }} disabled={isSectionEditLoading} onClick={() => handleEditSection(key)}>{isSectionEditLoading ? <Loader2 className="animate-spin" size={16} /> : "Aplicar"}</button>
+                                                                    </div>
+                                                                )}
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                            </>
+                                        ) : (
+                                            <div style={{ height: 500, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", color: "rgba(255,255,255,0.15)", textAlign: "center" }}>
+                                                <Globe size={48} style={{ marginBottom: 16 }} />
+                                                <p style={{ fontWeight: 700 }}>Tu página aparecerá aquí</p>
+                                                <p style={{ fontSize: 12, opacity: 0.6, marginTop: 8 }}>Completa el producto y dale a "Generar página con IA".</p>
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                )}
 
                 {showProjectModal && (
                     <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.8)", backdropFilter: "blur(20px)", zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center" }}>
