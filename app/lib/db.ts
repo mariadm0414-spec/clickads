@@ -4,12 +4,13 @@ export class ImageDB {
     private storeName = "images";
     private projectsStore = "projects";
     private libraryStore = "library";
+    private productPagesStore = "productPages";
     private db: IDBDatabase | null = null;
 
     async init() {
         if (this.db) return this.db;
         return new Promise<IDBDatabase>((resolve, reject) => {
-            const request = indexedDB.open(this.dbName, 3); // Version upped to 3
+            const request = indexedDB.open(this.dbName, 4); // Version upped to 4: + productPages store (páginas de producto / Oh My Ecom port)
             request.onerror = () => reject(request.error);
             request.onsuccess = () => {
                 this.db = request.result;
@@ -25,6 +26,9 @@ export class ImageDB {
                 }
                 if (!db.objectStoreNames.contains(this.libraryStore)) {
                     db.createObjectStore(this.libraryStore);
+                }
+                if (!db.objectStoreNames.contains(this.productPagesStore)) {
+                    db.createObjectStore(this.productPagesStore);
                 }
             };
         });
@@ -134,6 +138,28 @@ export class ImageDB {
                     resolve(results);
                 };
             };
+            request.onerror = () => reject(request.error);
+        });
+    }
+
+    async saveProductPages(userId: string, pages: any[]) {
+        await this.init();
+        return new Promise<void>((resolve, reject) => {
+            const transaction = this.db!.transaction([this.productPagesStore], "readwrite");
+            const store = transaction.objectStore(this.productPagesStore);
+            const request = store.put(pages, userId);
+            request.onsuccess = () => resolve();
+            request.onerror = () => reject(request.error);
+        });
+    }
+
+    async getProductPages(userId: string): Promise<any[] | null> {
+        await this.init();
+        return new Promise((resolve, reject) => {
+            const transaction = this.db!.transaction([this.productPagesStore], "readonly");
+            const store = transaction.objectStore(this.productPagesStore);
+            const request = store.get(userId);
+            request.onsuccess = () => resolve(request.result || []);
             request.onerror = () => reject(request.error);
         });
     }
