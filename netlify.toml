@@ -1,0 +1,30 @@
+# Configuración de Netlify para ClickAds (Next.js 16, App Router).
+#
+# Netlify detecta Next.js automáticamente con cero configuración (adaptador
+# OpenNext) en cuanto conectas este repo desde su panel — este archivo no es
+# obligatorio, pero deja fijados el comando de build y la versión de Node
+# para que el build sea reproducible y no dependa de lo que Netlify elija
+# por defecto.
+#
+# Variables de entorno: se configuran en el panel de Netlify (Site settings
+# > Environment variables), NO en este archivo. Las que esta app necesita:
+#   - NEXT_PUBLIC_SUPABASE_URL
+#   - NEXT_PUBLIC_SUPABASE_ANON_KEY
+#   - SUPABASE_SERVICE_ROLE_KEY
+#   - OPENAI_API_KEY
+#
+# Nota sobre tiempos de espera: las funciones de servidor de Netlify tienen
+# un límite fijo de 60 segundos por respuesta síncrona (a diferencia de
+# Vercel, donde este proyecto ya declara `export const maxDuration = 300` en
+# varias rutas de /app/api/vertex-ai/*). Ese valor de 300 simplemente no
+# aplica en Netlify y no rompe nada, pero si alguna de esas rutas (sobre
+# todo "research", "product-page" o "angles", que le piden a la IA
+# respuestas largas) empieza a fallar con un error de timeout una vez migrado,
+# es la causa más probable — avisa para dividir esa llamada en pasos más
+# cortos.
+
+[build]
+  command = "npm run build"
+
+[build.environment]
+  NODE_VERSION = "20"
