@@ -11,6 +11,7 @@ import { LAYOUTS, SECNAME, layoutOf, ProductPageContent, getImageSlots, buildPro
 import { toPng, toJpeg } from "html-to-image";
 import { runWithConcurrency } from "@/app/lib/concurrency";
 import { withRetry, RetryableHttpError, parseRetryAfterMs } from "@/app/lib/retry";
+import { apimartFetch, APIMART_KEYS_URL } from "@/app/lib/apimart";
 
 const LIBRARY_OF_CLOSURES = [
     { cat: "Cierre Directo", text: "¿Te parece bien si te envío el enlace de pago ahora mismo para que aproveches la promoción?" },
@@ -664,14 +665,14 @@ CRITICAL RULE: The model must ALWAYS look directly at the camera. The product mu
 DIMENSIONS: ${ugcOutputSize}.`;
 
         try {
-            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image-preview:generateContent?key=${apiKey}`;
+            const url = "gemini-3.1-flash-image-preview"; // modelo servido por APIMart
 
             const reqParts = [
                 { inlineData: { mimeType, data: base64Data } },
                 { text: finalPrompt }
             ];
 
-            const res = await fetch(url, {
+            const res = await apimartFetch(apiKey, url, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -681,10 +682,10 @@ DIMENSIONS: ${ugcOutputSize}.`;
                 })
             });
 
-            if (res.status === 429) throw new Error("Google Rate Limit (429). Espera unos minutos.");
+            if (res.status === 429) throw new Error("Límite de solicitudes de APIMart (429). Espera unos minutos.");
 
             const data = await res.json();
-            if (data.error) throw new Error(data.error.message || "Error Gemini");
+            if (data.error) throw new Error(data.error.message || "Error de APIMart");
 
             const part = data.candidates?.[0]?.content?.parts?.[0];
             if (part?.inlineData) {
@@ -697,7 +698,7 @@ DIMENSIONS: ${ugcOutputSize}.`;
                 setUgcResults(prev => [newResult, ...prev]);
                 setToast({ msg: "✅ Escena UGC generada con éxito", type: 'success' });
             } else {
-                throw new Error("La API de Gemini no devolvió una imagen válida.");
+                throw new Error("APIMart no devolvió una imagen válida.");
             }
         } catch (error: any) {
             setToast({ msg: error.message || "Error en la generación UGC.", type: 'error' });
@@ -718,14 +719,14 @@ DIMENSIONS: ${ugcOutputSize}.`;
         const mimeType = prevImage.includes("image/png") ? "image/png" : "image/jpeg";
 
         try {
-            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image-preview:generateContent?key=${apiKey}`;
+            const url = "gemini-3.1-flash-image-preview"; // modelo servido por APIMart
 
             const prompt = `ADJUSTMENT REQUESTED BY USER: "${refiningUgcText}". 
             Context: This image is a UGC (User Generated Content) photo for "${ugcProduct}".
             TASK: Re-generate the UGC image making the specific changes requested. KEEP the exact same model, composition, scenario, and casual realistic aesthetic, but apply this adjustment: "${refiningUgcText}". 
             IMPORTANT: Do not invent a completely new scene, just refine and adjust the current one according to the user feedback. The model must still look directly at the camera.`;
 
-            const res = await fetch(url, {
+            const res = await apimartFetch(apiKey, url, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -739,7 +740,7 @@ DIMENSIONS: ${ugcOutputSize}.`;
             });
 
             const data = await res.json();
-            if (data.error) throw new Error(data.error.message || "Error Gemini");
+            if (data.error) throw new Error(data.error.message || "Error de APIMart");
 
             const part = data.candidates?.[0]?.content?.parts?.find((p: any) => p.inlineData);
             if (part && part.inlineData) {
@@ -835,10 +836,10 @@ Generate a natural, high-converting marketing WhatsApp chat of exactly ${waRevie
         }
         setIsGeneratingWaAvatar(true);
         try {
-            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image-preview:generateContent?key=${apiKey}`;
+            const url = "gemini-3.1-flash-image-preview"; // modelo servido por APIMart
             const prompt = `A highly realistic, authentic personal profile photo headshot of a ${waReviewAvatarSex} from ${waReviewAvatarCountry}, ${waReviewAvatarAge} years old, ${waReviewAvatarEthnicity} ethnicity, style: ${waReviewAvatarStyle}. Natural lighting, shot on iPhone camera, selfie look or simple portrait, looking directly at the camera, plain background, natural skin texture, everyday clothing.`;
 
-            const res = await fetch(url, {
+            const res = await apimartFetch(apiKey, url, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -849,7 +850,7 @@ Generate a natural, high-converting marketing WhatsApp chat of exactly ${waRevie
             });
 
             const data = await res.json();
-            if (data.error) throw new Error(data.error.message || "Error Gemini");
+            if (data.error) throw new Error(data.error.message || "Error de APIMart");
 
             const part = data.candidates?.[0]?.content?.parts?.[0];
             if (part?.inlineData) {
@@ -887,8 +888,8 @@ SUBJECT: A highly attractive and beautiful female/male model holding the product
 The product "${productName}" from the uploaded image must be perfectly held by the model or placed naturally on a table/counter, integrated naturally and realistically into the scene.
 CRITICAL RULE: The model must ALWAYS look directly at the camera. The product must NOT float in the air and must NOT be duplicated or copied. The final image must look like a real, high-quality, organic photo taken by an attractive creator, not a professional studio render. No text, logos, or artificial overlays. DIMENSIONS: 1:1.`;
 
-            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image-preview:generateContent?key=${apiKey}`;
-            const res = await fetch(url, {
+            const url = "gemini-3.1-flash-image-preview"; // modelo servido por APIMart
+            const res = await apimartFetch(apiKey, url, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -902,7 +903,7 @@ CRITICAL RULE: The model must ALWAYS look directly at the camera. The product mu
             });
 
             const data = await res.json();
-            if (data.error) throw new Error(data.error.message || "Error Gemini");
+            if (data.error) throw new Error(data.error.message || "Error de APIMart");
 
             const part = data.candidates?.[0]?.content?.parts?.[0];
             if (part?.inlineData) {
@@ -941,8 +942,8 @@ The product "${productName}" from the uploaded image must be integrated naturall
 CRITICAL RULE: The final image must look like a real photo a customer would actually attach to their own review — natural lighting, everyday background, no text, logos, or artificial overlays, and absolutely no visible face, body, or person. DIMENSIONS: 1:1.`;
 
         return withRetry(async () => {
-            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image-preview:generateContent?key=${apiKey}`;
-            const res = await fetch(url, {
+            const url = "gemini-3.1-flash-image-preview"; // modelo servido por APIMart
+            const res = await apimartFetch(apiKey, url, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ contents: [{ parts: [{ inlineData: { mimeType, data: base64Data } }, { text: prompt }] }] })
@@ -950,19 +951,19 @@ CRITICAL RULE: The final image must look like a real photo a customer would actu
 
             if (!res.ok) {
                 const retryAfterMs = parseRetryAfterMs(res);
-                let message = `Error Gemini (${res.status})`;
+                let message = `Error de APIMart (${res.status})`;
                 try {
                     const errData = await res.json();
                     message = errData?.error?.message || message;
                 } catch { /* respuesta no era JSON */ }
-                throw new RetryableHttpError(res.status === 429 ? "Google Rate Limit (429). Espera unos minutos." : message, res.status, retryAfterMs);
+                throw new RetryableHttpError(res.status === 429 ? "Límite de solicitudes de APIMart (429). Espera unos minutos." : message, res.status, retryAfterMs);
             }
 
             const data = await res.json();
-            if (data.error) throw new RetryableHttpError(data.error.message || "Error Gemini", 500);
+            if (data.error) throw new RetryableHttpError(data.error.message || "Error de APIMart", 500);
 
             const part = data.candidates?.[0]?.content?.parts?.[0];
-            if (!part?.inlineData) throw new RetryableHttpError("Gemini no devolvió una imagen.", 500);
+            if (!part?.inlineData) throw new RetryableHttpError("APIMart no devolvió una imagen.", 500);
 
             return `data:${part.inlineData.mimeType};base64,${part.inlineData.data}`;
         }, { maxRetries: 3, baseDelayMs: 1500 });
@@ -2005,7 +2006,7 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
         if (!user) return;
 
         // Cargar API Key (Primero por usuario, luego Global como fallback)
-        const savedKey = localStorage.getItem(getUKey("clickads_api_key")) || localStorage.getItem("clickads_api_key_global");
+        const savedKey = localStorage.getItem(getUKey("clickads_apimart_key")) || localStorage.getItem("clickads_apimart_key_global");
         if (savedKey) {
             setApiKey(savedKey);
             setTempApiKey(savedKey);
@@ -2487,7 +2488,7 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
 
         const base64Data = activeProject.productPreview?.split(",")[1] || "";
         const mimeType = activeProject.productPreview.includes("image/png") ? "image/png" : "image/jpeg";
-        const imageUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image-preview:generateContent?key=${apiKey}`;
+        const imageUrl = "gemini-3.1-flash-image-preview"; // modelo servido por APIMart
 
         let failedCount = 0;
         let lastErrorMessage: string | null = null;
@@ -2512,7 +2513,7 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
                     }
                     reqParts.push({ text: finalPrompt });
 
-                    const res = await fetch(imageUrl, {
+                    const res = await apimartFetch(apiKey, imageUrl, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ contents: [{ parts: reqParts }] })
@@ -2520,19 +2521,19 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
 
                     if (!res.ok) {
                         const retryAfterMs = parseRetryAfterMs(res);
-                        let message = `Error Gemini (${res.status})`;
+                        let message = `Error de APIMart (${res.status})`;
                         try {
                             const errData = await res.json();
                             message = errData?.error?.message || message;
                         } catch { /* respuesta no era JSON, se usa el mensaje genérico */ }
-                        throw new RetryableHttpError(res.status === 429 ? "Google Rate Limit (429). Espera unos minutos." : message, res.status, retryAfterMs);
+                        throw new RetryableHttpError(res.status === 429 ? "Límite de solicitudes de APIMart (429). Espera unos minutos." : message, res.status, retryAfterMs);
                     }
 
                     const data = await res.json();
-                    if (data.error) throw new RetryableHttpError(data.error.message || "Error Gemini", 500);
+                    if (data.error) throw new RetryableHttpError(data.error.message || "Error de APIMart", 500);
 
                     const part = data.candidates?.[0]?.content?.parts?.[0];
-                    if (!part?.inlineData) throw new RetryableHttpError("Gemini no devolvió una imagen para este creativo.", 500);
+                    if (!part?.inlineData) throw new RetryableHttpError("APIMart no devolvió una imagen para este creativo.", 500);
 
                     const angleLabel = hook ? `${adType.name} · ${hook.label}` : adType.name;
                     const newVar = { image: `data:${part.inlineData.mimeType};base64,${part.inlineData.data}`, title: adType.name, copy: "", angle: angleLabel };
@@ -2721,8 +2722,8 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
                 NO TECHNICAL LABELS: Do not include words like "Logo", "Design", "Concept", color names as text.
             `;
 
-            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image-preview:generateContent?key=${apiKey}`;
-            const res = await fetch(url, {
+            const url = "gemini-3.1-flash-image-preview"; // modelo servido por APIMart
+            const res = await apimartFetch(apiKey, url, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -2737,7 +2738,7 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
             });
 
             const data = await res.json();
-            if (data.error) throw new Error(data.error.message || "Error Gemini");
+            if (data.error) throw new Error(data.error.message || "Error de APIMart");
 
             const part = data.candidates?.[0]?.content?.parts?.find((p: any) => p.inlineData);
             if (part && part.inlineData) {
@@ -2762,7 +2763,7 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
 
     const handleGenerateLanding = async () => {
         if (!apiKey) {
-            setToast({ msg: "⚠️ Ve a Configuración y guarda tu API Key de Gemini", type: 'error' });
+            setToast({ msg: "⚠️ Ve a Configuración y guarda tu API Key de APIMart", type: 'error' });
             return;
         }
         if (!activeProject) {
@@ -2801,8 +2802,8 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
             const customContext = activeProject.userPrompt ? ` INSTRUCCIONES ADICIONALES: ${activeProject.userPrompt}.` : "";
             const prompt = `Crea un gráfico para una landing page. DIMENSIONES: ${selectedOutputSize || '(447x800)'}. CATEGORÍA: ${landingCategory}. IDIOMA: ${language}. ${specificPrompt} ${customContext} ${colorStyle} ORTOGRAFÍA PERFECTA EN ${language}. CALIDAD 8K.`;
 
-            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image-preview:generateContent?key=${apiKey}`;
-            const res = await fetch(url, {
+            const url = "gemini-3.1-flash-image-preview"; // modelo servido por APIMart
+            const res = await apimartFetch(apiKey, url, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -2812,7 +2813,7 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
             });
 
             const data = await res.json();
-            if (data.error) throw new Error(data.error.message || "Error Gemini");
+            if (data.error) throw new Error(data.error.message || "Error de APIMart");
 
             const part = data.candidates?.[0]?.content?.parts?.find((p: any) => p.inlineData);
             if (part && part.inlineData) {
@@ -2848,7 +2849,7 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
         }
 
         try {
-            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image-preview:generateContent?key=${apiKey}`;
+            const url = "gemini-3.1-flash-image-preview"; // modelo servido por APIMart
             const base64Data = prevImage?.split(",")[1] || "";
 
             const prompt = `ADJUSTMENT REQUESTED BY USER: "${refiningText}". 
@@ -2858,7 +2859,7 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
             Output Language: ${selectedOutputLanguage || 'Español'}.
             IMPORTANT: Do not invent a new concept, just refine the current one.`;
 
-            const res = await fetch(url, {
+            const res = await apimartFetch(apiKey, url, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -2873,7 +2874,7 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
             });
 
             const data = await res.json();
-            if (data.error) throw new Error(data.error.message || "Error Gemini");
+            if (data.error) throw new Error(data.error.message || "Error de APIMart");
 
             const part = data.candidates?.[0]?.content?.parts?.find((p: any) => p.inlineData);
             if (part && part.inlineData) {
@@ -3038,8 +3039,8 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
             ];
             const prompt = `Diseño de Antes y Después impactante. Texto en ESPAÑOL. Ángulo: ${selectedClinicAngle}. Contexto: ${clinicTreatment}. Calidad fotorealista profesional.`;
 
-            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image-preview:generateContent?key=${apiKey}`;
-            const res = await fetch(url, {
+            const url = "gemini-3.1-flash-image-preview"; // modelo servido por APIMart
+            const res = await apimartFetch(apiKey, url, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -3083,12 +3084,12 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
 
         try {
             const mediaParts = [{ inlineData: { data: studioInputImage.split(",")[1] || "", mimeType: "image/jpeg" } }];
-            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image-preview:generateContent?key=${apiKey}`;
+            const url = "gemini-3.1-flash-image-preview"; // modelo servido por APIMart
 
             const promises = angles.map(async (angle) => {
                 const prompt = `Extrae el producto de la imagen proporcionada. Transformalo en una fotografía de estudio ultra realista en calidad Full HD (Alta resolución). Fondo debe ser TOTALMENTE BLANCO 100% PURO (#FFFFFF). El producto debe verse limpio, profesional y bien iluminado. Ángulo: ${angle}.`;
 
-                const res = await fetch(url, {
+                const res = await apimartFetch(apiKey, url, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
@@ -3097,7 +3098,7 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
                     })
                 });
                 const data = await res.json();
-                if (data.error) throw new Error(data.error.message || "Error Gemini");
+                if (data.error) throw new Error(data.error.message || "Error de APIMart");
                 const part = data.candidates?.[0]?.content?.parts?.find((p: any) => p.inlineData);
                 if (part && part.inlineData) {
                     return { image: `data:${part.inlineData.mimeType};base64,${part.inlineData.data}`, angle };
@@ -3294,35 +3295,35 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
     };
 
     const generateOnePageImage = async (prompt: string): Promise<string> => {
-        if (!apiKey) throw new Error("Configura tu API Key de Google AI en Ajustes para generar las imágenes de la página");
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image-preview:generateContent?key=${apiKey}`;
+        if (!apiKey) throw new Error("Configura tu API Key de APIMart en Configuración para generar las imágenes de la página");
+        const url = "gemini-3.1-flash-image-preview"; // modelo servido por APIMart
         const parts: any[] = [];
         if (pageProductImage) {
             const mimeType = pageProductImage.includes("image/png") ? "image/png" : "image/jpeg";
             parts.push({ inlineData: { mimeType, data: pageProductImage.split(",")[1] || "" } });
         }
         parts.push({ text: prompt });
-        const res = await fetch(url, {
+        const res = await apimartFetch(apiKey, url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ contents: [{ parts }] })
         });
         if (!res.ok) {
             const retryAfterMs = parseRetryAfterMs(res);
-            let message = `Error Gemini (${res.status})`;
+            let message = `Error de APIMart (${res.status})`;
             try { const errData = await res.json(); message = errData?.error?.message || message; } catch { }
-            throw new RetryableHttpError(res.status === 429 ? "Google Rate Limit (429). Espera unos minutos." : message, res.status, retryAfterMs);
+            throw new RetryableHttpError(res.status === 429 ? "Límite de solicitudes de APIMart (429). Espera unos minutos." : message, res.status, retryAfterMs);
         }
         const data = await res.json();
-        if (data.error) throw new RetryableHttpError(data.error.message || "Error Gemini", 500);
+        if (data.error) throw new RetryableHttpError(data.error.message || "Error de APIMart", 500);
         const part = data.candidates?.[0]?.content?.parts?.[0];
-        if (!part?.inlineData) throw new RetryableHttpError("Gemini no devolvió una imagen.", 500);
+        if (!part?.inlineData) throw new RetryableHttpError("APIMart no devolvió una imagen.", 500);
         return `data:${part.inlineData.mimeType};base64,${part.inlineData.data}`;
     };
 
     const handleGeneratePageImages = async (content: ProductPageContent) => {
         if (!apiKey) {
-            setToast({ msg: "Configura tu API Key de Google AI en Ajustes para generar las imágenes", type: 'error' });
+            setToast({ msg: "Configura tu API Key de APIMart en Configuración para generar las imágenes", type: 'error' });
             return;
         }
         const slots = getImageSlots(content);
@@ -3700,8 +3701,8 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
             }
             const prompt = `Diseño de anuncio digital premium. Producto: ${activeProject?.productName}. Ángulo: ${selectedDigitalAngle}. Texto: ${digitalPrompt}.`;
 
-            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image-preview:generateContent?key=${apiKey}`;
-            const res = await fetch(url, {
+            const url = "gemini-3.1-flash-image-preview"; // modelo servido por APIMart
+            const res = await apimartFetch(apiKey, url, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -5796,15 +5797,16 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
                                     </div>
 
                                     <div className="glass-card" style={{ padding: 32 }}>
-                                        <h4 style={{ fontSize: 18, fontWeight: 800, marginBottom: 16 }}>Google AI API Key</h4>
+                                        <h4 style={{ fontSize: 18, fontWeight: 800, marginBottom: 16 }}>API Key de APIMart</h4>
                                         <p style={{ color: "#9CA3AF", fontSize: 14, lineHeight: 1.6, marginBottom: 20 }}>
-                                            Conecta tu propia llave de Google AI Studio (Gemini) para tener generaciones ilimitadas y gratuitas.
+                                            Conecta tu propia llave de APIMart para generar imágenes y textos con IA. Puedes crearla en{" "}
+                                            <a href={APIMART_KEYS_URL} target="_blank" rel="noopener noreferrer" style={{ color: "#A78BFA" }}>apimart.ai/keys</a>.
                                         </p>
                                         <div style={{ display: "flex", gap: 12 }}>
                                             <input
                                                 type="password"
                                                 className="input-field"
-                                                placeholder="Introduce tu API Key..."
+                                                placeholder="Introduce tu API Key de APIMart..."
                                                 value={tempApiKey}
                                                 onChange={(e) => setTempApiKey(e.target.value)}
                                                 style={{ marginBottom: 0 }}
@@ -5812,8 +5814,8 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
                                             <button
                                                 onClick={() => {
                                                     setApiKey(tempApiKey);
-                                                    localStorage.setItem(getUKey("clickads_api_key"), tempApiKey);
-                                                    localStorage.setItem("clickads_api_key_global", tempApiKey); // Guardar también global para persistencia total
+                                                    localStorage.setItem(getUKey("clickads_apimart_key"), tempApiKey);
+                                                    localStorage.setItem("clickads_apimart_key_global", tempApiKey); // Guardar también global para persistencia total
                                                     setToast({ msg: "API Key guardada correctamente", type: 'success' });
                                                 }}
                                                 className="btn-primary"
@@ -7497,18 +7499,19 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
                     showApiModal && (
                         <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.8)", backdropFilter: "blur(20px)", zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center" }}>
                             <div className="glass-card" style={{ maxWidth: 450, width: "100%", padding: 40 }}>
-                                <h2 style={{ fontSize: 24, fontWeight: 900, marginBottom: 12 }}>Configurar Gemini</h2>
-                                <p style={{ color: "#9CA3AF", fontSize: 13, marginBottom: 32 }}>Ingresa tu API Key de Google AI Studio para activar la generación de creativos.</p>
+                                <h2 style={{ fontSize: 24, fontWeight: 900, marginBottom: 12 }}>Configurar APIMart</h2>
+                                <p style={{ color: "#9CA3AF", fontSize: 13, marginBottom: 32 }}>Ingresa tu API Key de APIMart para activar la generación de creativos. Puedes crearla en{" "}<a href={APIMART_KEYS_URL} target="_blank" rel="noopener noreferrer" style={{ color: "#A78BFA" }}>apimart.ai/keys</a>.</p>
                                 <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
                                     <div>
-                                        <label style={{ fontSize: 11, fontWeight: 900, color: "#4B5563", marginBottom: 8, display: "block" }}>TU GOOGLE API KEY</label>
+                                        <label style={{ fontSize: 11, fontWeight: 900, color: "#4B5563", marginBottom: 8, display: "block" }}>TU API KEY DE APIMART</label>
                                         <input type="password" className="input-field" placeholder="sk-..." value={tempApiKey} onChange={(e) => setTempApiKey(e.target.value)} />
                                     </div>
                                     <div style={{ display: "flex", gap: 16, marginTop: 12 }}>
                                         <button onClick={() => setShowApiModal(false)} style={{ flex: 1, padding: 14, borderRadius: 12, background: "rgba(255,255,255,0.05)", border: "none", color: "#fff", cursor: "pointer" }}>Cancelar</button>
                                         <button onClick={() => {
                                             setApiKey(tempApiKey);
-                                            localStorage.setItem(getUKey("clickads_api_key"), tempApiKey);
+                                            localStorage.setItem(getUKey("clickads_apimart_key"), tempApiKey);
+                                            localStorage.setItem("clickads_apimart_key_global", tempApiKey);
                                             setShowApiModal(false);
                                             setToast({ msg: "Configuración guardada", type: 'success' });
                                         }} className="btn-primary" style={{ flex: 2, justifyContent: "center" }}>Guardar Cambios</button>

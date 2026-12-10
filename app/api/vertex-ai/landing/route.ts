@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { GoogleGenAI } from "@google/genai";
+import { apimartGenAI, APIMART_IMAGE_MODEL } from "../../../lib/apimart";
 
 export const maxDuration = 300;
 
@@ -9,10 +9,10 @@ export async function POST(req: Request) {
         let { images, category, template, size, language, apiKey, primaryColor, secondaryColor, font } = body;
 
         if (!apiKey) {
-            return NextResponse.json({ error: "API Key de Gemini no configurada. Ve a Configuración y agrega tu API Key." }, { status: 400 });
+            return NextResponse.json({ error: "API Key de APIMart no configurada. Ve a Configuración y agrega tu API Key." }, { status: 400 });
         }
 
-        const ai = new GoogleGenAI({ apiKey });
+        const ai = apimartGenAI(apiKey);
 
         const parts: any[] = [];
         if (images && images.length > 0) {
@@ -188,7 +188,7 @@ Genera SÓLO el gráfico publicitario/sección de landing compuesto.`;
         parts.push({ text: globalPrompt });
 
         const response: any = await ai.models.generateContent({
-            model: "gemini-2.5-flash",
+            model: APIMART_IMAGE_MODEL,
             contents: [{ role: "user", parts }],
             config: {
                 responseModalities: ["IMAGE"]

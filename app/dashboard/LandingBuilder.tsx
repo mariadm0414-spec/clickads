@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef } from "react";
+import { apimartFetch } from "@/app/lib/apimart";
 import { Plus, Image as ImageIcon, Sparkles, X, ChevronDown, Layout, Loader2, Download, RefreshCcw } from "lucide-react";
 
 type OutputSize = "Tamaño Original (1792x2400)" | "Facebook/LinkedIn (1200x628)" | "Instagram Cuadrado (1080x1080)" | "Instagram Stories (1080x1920)" | "YouTube/HD (1920x1080)" | "Banner Mediano (300x250)" | "Leaderboard (728x90)" | "Skyscraper (160x600)" | "Personalizado";
@@ -84,10 +85,10 @@ export default function LandingBuilder() {
         if (userStr) {
             try { userEmail = JSON.parse(userStr).email || ""; } catch (e) { }
         }
-        const apiKey = (userEmail ? localStorage.getItem(`adstools_api_key_${userEmail}`) : null) || localStorage.getItem("adstools_api_key_global");
+        const apiKey = (userEmail ? localStorage.getItem(`clickads_apimart_key_${userEmail}`) : null) || localStorage.getItem("clickads_apimart_key_global");
 
         if (!apiKey) {
-            alert("⚠️ Por favor configura tu API Key de Gemini en Configuración.");
+            alert("⚠️ Por favor configura tu API Key de APIMart en Configuración.");
             return;
         }
         if (!selectedTemplate) {
@@ -108,8 +109,8 @@ export default function LandingBuilder() {
 
             const prompt = `Diseña una sección de landing page. Categoría: ${activeCategory}. Plantilla de referencia: ${selectedTemplate.name}. Tamaño: ${outputSize}. Idioma: ESPAÑOL (MANDATORIO). REGLA CRÍTICA: Todo el texto debe estar 100% en ESPAÑOL. Está TERMINANTEMENTE PROHIBIDO el inglés. Usa ortografía perfecta. No inventes palabras sin sentido. Crea un diseño premium, profesional y persuasivo.`;
 
-            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
-            const res = await fetch(url, {
+            const url = "gemini-2.5-flash"; // modelo servido por APIMart
+            const res = await apimartFetch(apiKey, url, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -119,7 +120,7 @@ export default function LandingBuilder() {
             });
 
             const data = await res.json();
-            if (data.error) throw new Error(data.error.message || "Error Gemini");
+            if (data.error) throw new Error(data.error.message || "Error de APIMart");
 
             const part = data.candidates?.[0]?.content?.parts?.find((p: any) => p.inlineData);
             if (part && part.inlineData) {
