@@ -65,7 +65,6 @@ const WA_CLIENT_TYPES = [
 ];
 
 
-const MASTER_KEY = "AIzaSyAaByLIiFQIcrBkzuObksCf3Fsx9Ss5PZw";
 
 // --- Plantillas visuales de creativos (antes vivían dentro de handleGenerate y se
 // recreaban en cada llamada; se sacan a nivel de módulo para reusarlas también en

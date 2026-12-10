@@ -9,7 +9,7 @@ import { supabase } from "@/app/lib/supabase";
 import { imageDB } from "@/app/lib/db";
 
 
-const MASTER_KEY = "AIzaSyAaByLIiFQIcrBkzuObksCf3Fsx9Ss5PZw";
+const MASTER_KEY = process.env.NEXT_PUBLIC_GEMINI_API_KEY ?? "";
 
 interface Project {
     id: string;
