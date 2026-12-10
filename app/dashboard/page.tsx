@@ -3723,38 +3723,6 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
                 {/* ===== HOME TAB ===== */}
                 {activeTab === 'home' && (
                     <div style={{ width: "100%" }} className="anim-in">
-                        <div className="glass-card" style={{ padding: "24px 32px", marginBottom: 40, borderLeft: "4px solid #25D366", background: "rgba(37, 211, 102, 0.05)", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 24 }}>
-                            <div>
-                                <h2 style={{ fontSize: 20, fontWeight: 900, marginBottom: 8, color: "#25D366", display: "flex", alignItems: "center", gap: 8 }}>
-                                    <MessageSquare size={24} /> Soporte directo incluido
-                                </h2>
-                                <p style={{ color: "#D1D5DB", fontSize: 14, lineHeight: 1.5, margin: 0 }}>
-                                    Si algo no te funciona o no entiendes cómo usar la app, tienes acceso a soporte directo conmigo. Escríbeme antes de pedir una devolución. Mi objetivo es que te funcione y puedas obtener resultados reales.
-                                </p>
-                            </div>
-                            <a href="https://wa.link/nz8huv" target="_blank" rel="noopener noreferrer" style={{ textDecoration: "none", flexShrink: 0 }}>
-                                <button className="btn-primary" style={{ background: "#25D366", color: "#000", whiteSpace: "nowrap" }}>
-                                    Escribir a WhatsApp
-                                </button>
-                            </a>
-                        </div>
-
-                        <div className="glass-card" style={{ padding: "24px 32px", marginBottom: 40, borderLeft: "4px solid #8B5CF6", background: "rgba(139, 92, 246, 0.05)", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 24 }}>
-                            <div>
-                                <h2 style={{ fontSize: 20, fontWeight: 900, marginBottom: 8, color: "#8B5CF6", display: "flex", alignItems: "center", gap: 8 }}>
-                                    <Users size={24} /> ¡ATENCIÓN MUY IMPORTANTE!
-                                </h2>
-                                <p style={{ color: "#D1D5DB", fontSize: 14, lineHeight: 1.5, margin: 0 }}>
-                                    Es increíble e indispensable que ingreses a la comunidad de ClickAds. Hay un grupo de emprendedores gigantes compartiendo valor y resultados. ¡No te quedes por fuera!
-                                </p>
-                            </div>
-                            <a href="https://chat.whatsapp.com/F6OP4KUv1Us2fTd0cbnBUE" target="_blank" rel="noopener noreferrer" style={{ textDecoration: "none", flexShrink: 0 }}>
-                                <button className="btn-primary" style={{ background: "#8B5CF6", color: "#fff", whiteSpace: "nowrap" }}>
-                                    Acceder al Grupo
-                                </button>
-                            </a>
-                        </div>
-
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 40 }}>
                             <div>
                                 <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 8 }}>Bienvenido, {user?.name || "Usuario"}!</h1>
