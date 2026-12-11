@@ -11,6 +11,8 @@ export type Angulo2027 = {
     estructura?: string[];
     // Imagen de ejemplo del formato (de la guía), se envía a la IA como referencia de formato.
     referencia: string;
+    // Reglas estrictas de lo que puede y no puede aparecer en la imagen (máxima prioridad).
+    reglas: string;
     // Instrucciones para la IA al generar el creativo (imagen estática).
     style: string;
     goal: (ctx: GoalCtx) => string;
@@ -26,6 +28,7 @@ export const ANGULOS_2027: Angulo2027[] = [
     {
         numero: 1,
         referencia: "/formatos-2027/01.jpg",
+        reglas: "The whole frame is a whiteboard, corkboard or sheet of paper with a hand-drawn marker diagram and handwritten words. The ONLY things allowed: that board/paper, OUR product, and at most ONE hand holding the product (no arm beyond the wrist). ABSOLUTELY NO people (no faces, no bodies), NO animals or pets, NO outdoor scene, NO park, NO grass, NO room interior, NO lifestyle scene. No printed or digital fonts: every word is handwritten with marker.",
         id: "NEW2027_UGLY_ADS",
         style: "Amateur smartphone snapshot, flat office lighting, zero design polish.",
         goal: ({ outputLang }) => `UGLY AD: una mano sostiene el producto real frente a una pizarra blanca (o una hoja de papel/cartulina) donde hay un dibujo hecho a mano con marcador negro (por ejemplo un diagrama de Venn de dos círculos o flechas) con frases cortas manuscritas sobre el beneficio. Todo el texto es letra a mano con marcador, nada de tipografía digital, sin titulares impresos, sin fondo de lifestyle, sin personas posando. Debe verse feo, rápido y casero. Texto en ${outputLang}.`,
@@ -35,6 +38,7 @@ export const ANGULOS_2027: Angulo2027[] = [
     {
         numero: 2,
         referencia: "/formatos-2027/02.jpg",
+        reglas: "Only OUR product, at most one hand holding it, and a simple indoor surface or background. NO faces, NO full people, NO animals.",
         id: "NEW2027_IG_STORY",
         style: "Vertical casual phone photo used as an Instagram Story.",
         goal: ({ outputLang }) => `HISTORIA DE IG: foto casual vertical tomada con el celular de una mano sosteniendo el producto. Encima, cajas de texto nativas de Instagram Stories: un titular corto con fondo de color resaltado, 1-2 bloques de texto blanco con fondo semitransparente contando una experiencia personal y un texto final abajo. Debe parecer una historia real de una persona, no un anuncio. Texto en ${outputLang}.`,
@@ -44,6 +48,7 @@ export const ANGULOS_2027: Angulo2027[] = [
     {
         numero: 3,
         referencia: "/formatos-2027/03.jpg",
+        reglas: "A casual indoor still life (table, counter) with OUR product. At most one hand. NO faces, NO full people, NO animals.",
         id: "NEW2027_CLOSE_FRIENDS",
         style: "Vertical Instagram Story, casual phone photo.",
         goal: ({ outputLang }) => `CLOSE FRIENDS: historia de Instagram con la etiqueta verde 'Mejores amigos' arriba, nombre de usuario y foto de perfil. Foto casual del producto sobre una mesa o en uso. Textos cortos tipo Stories en tono de secreto: 'Les cuento antes que a nadie…'. Debe sentirse íntimo y exclusivo. Texto en ${outputLang}.`,
@@ -53,6 +58,7 @@ export const ANGULOS_2027: Angulo2027[] = [
     {
         numero: 4,
         referencia: "/formatos-2027/04.jpg",
+        reglas: "The image is ONLY the iPhone Notes app screen with text. NO photos of people, animals or scenes.",
         id: "NEW2027_PHONE_NOTES",
         style: "Pure iPhone Notes app screenshot, white background, system font.",
         goal: ({ outputLang }) => `NOTAS DEL CELULAR: captura de pantalla completa de la app Notas del iPhone (barra de estado arriba, fecha, botones de la app). Solo texto en fuente del sistema, como una reflexión personal: confesión, problema real, pequeña victoria y al final una recomendación sutil del producto. Puede tener una palabra resaltada en amarillo. Sin fotos o solo una muy pequeña. Texto en ${outputLang}.`,
@@ -63,6 +69,7 @@ export const ANGULOS_2027: Angulo2027[] = [
     {
         numero: 5,
         referencia: "/formatos-2027/05.jpg",
+        reglas: "The image is ONLY the WhatsApp chat screen. The photo inside the chat shows only OUR product. NO people, NO animals outside the chat UI.",
         id: "NEW2027_WHATSAPP",
         style: "Realistic WhatsApp chat screenshot on a phone.",
         goal: ({ outputLang }) => `CAPTURA DE WHATSAPP: captura de pantalla completa de un chat de WhatsApp (barra superior con el nombre de la marca, fondo de WhatsApp, burbujas verdes y blancas con hora y doble check). El cliente plantea una objeción, la marca responde honestamente y envía una foto del producto dentro del chat, y el cliente reacciona con emoji. Texto en ${outputLang}.`,
@@ -73,6 +80,7 @@ export const ANGULOS_2027: Angulo2027[] = [
     {
         numero: 6,
         referencia: "/formatos-2027/06.jpg",
+        reglas: "Only hands using or demonstrating OUR product plus the comment bubble. NO faces, NO full people, NO animals.",
         id: "NEW2027_COMMENT_REPLY",
         style: "Candid phone photo demonstrating the product in use.",
         goal: ({ outputLang }) => `RESPUESTA A UN COMENTARIO: foto casual del producto siendo usado o demostrado. Arriba a la izquierda, una burbuja blanca de comentario de Instagram/TikTok (foto de perfil y nombre) con una pregunta real de un cliente. Debajo un texto corto que responde con una afirmación concreta. Texto en ${outputLang}.`,
@@ -83,6 +91,7 @@ export const ANGULOS_2027: Angulo2027[] = [
     {
         numero: 7,
         referencia: "/formatos-2027/07.jpg",
+        reglas: "Top: Google results screen. Bottom: photo of OUR product on a surface, at most one hand. NO faces, NO full people, NO animals.",
         id: "NEW2027_GOOGLE_SEARCH",
         style: "Phone screenshot of Google results on top, casual product photo below.",
         goal: ({ outputLang }) => `BÚSQUEDA EN GOOGLE: mitad superior es una captura de la página de resultados de Google en el celular (logo de Google, barra de búsqueda con la pregunta del cliente, un resultado con título azul). Mitad inferior: foto casual del producto en uso con una pequeña etiqueta de texto tipo 'Buscando esto encontré…'. Texto en ${outputLang}.`,
@@ -93,6 +102,7 @@ export const ANGULOS_2027: Angulo2027[] = [
     {
         numero: 8,
         referencia: "/formatos-2027/08.jpg",
+        reglas: "Exactly ONE person (the founder) indoors in a workshop or office, holding OUR product. NO animals, NO outdoor scene.",
         id: "NEW2027_FOUNDER",
         style: "Vertical talking-to-camera phone frame, natural light, TikTok style.",
         goal: ({ outputLang }) => `CONFESIÓN DEL FUNDADOR: el fundador o fundadora de la marca mirando a cámara en su taller u oficina, sosteniendo el producto, como un frame de video de TikTok. Caja de texto negra arriba ('Nunca habíamos mostrado esto…') y subtítulo abajo con la confesión. Texto en ${outputLang}.`,
@@ -103,6 +113,7 @@ export const ANGULOS_2027: Angulo2027[] = [
     {
         numero: 9,
         referencia: "/formatos-2027/09.jpg",
+        reglas: "Plain light background with brand name, search bar and OUR product only. NO people, NO hands, NO animals, NO scene or room.",
         id: "NEW2027_GOOGLE_SEARCH_BRANDED",
         style: "Minimal branded graphic, plain light background.",
         goal: ({ outputLang }) => `BÚSQUEDA EN GOOGLE 2.0: diseño minimalista de marca sobre fondo liso claro: nombre de la marca arriba, el texto 'La búsqueda:' con una barra de búsqueda que contiene la pregunta del cliente, luego 'La solución:' con el producto grande, y un sello circular de descuento. Texto en ${outputLang}.`,
@@ -113,6 +124,7 @@ export const ANGULOS_2027: Angulo2027[] = [
     {
         numero: 10,
         referencia: "/formatos-2027/10.jpg",
+        reglas: "News page layout. The single news photo shows OUR product in a realistic everyday setting. NO animals unless the product is literally for animals.",
         id: "NEW2027_NEWS",
         style: "News website article screenshot on a phone.",
         goal: ({ outputLang }) => `ANUNCIO TIPO NOTICIA: captura de una página de periódico digital: nombre del medio arriba (inventado), etiqueta de sección, titular editorial grande en serif negra que presenta el beneficio como noticia, bajada de texto, y abajo una foto periodística realista del producto en uso. Texto en ${outputLang}.`,
@@ -123,6 +135,7 @@ export const ANGULOS_2027: Angulo2027[] = [
     {
         numero: 11,
         referencia: "/formatos-2027/11.jpg",
+        reglas: "Magazine cover with ONE person holding OUR product in a studio or indoor setting. NO animals, NO outdoor park scene.",
         id: "NEW2027_MAGAZINE",
         style: "Glossy magazine cover editorial photography.",
         goal: ({ outputLang }) => `PORTADA DE REVISTA: portada de revista con un nombre de revista gigante en serif arriba (inventado), una persona sosteniendo el producto como protagonista, y titulares de portada en los costados presentando el producto como tendencia. Texto en ${outputLang}.`,
@@ -133,6 +146,7 @@ export const ANGULOS_2027: Angulo2027[] = [
     {
         numero: 12,
         referencia: "/formatos-2027/12.jpg",
+        reglas: "Photo of the end result with OUR product visible. At most one hand. NO faces, NO full people, NO animals.",
         id: "NEW2027_RESULT_FIRST",
         style: "Candid phone photo of the end result.",
         goal: ({ outputLang }) => `RESULTADO PRIMERO: foto casual que muestra el resultado final logrado con el producto. Titular corto arriba en caja blanca con el resultado (ej. 'Así quedó … después de 2 horas') y una pequeña anotación manuscrita señalando el producto. Texto en ${outputLang}.`,
@@ -143,6 +157,7 @@ export const ANGULOS_2027: Angulo2027[] = [
     {
         numero: 13,
         referencia: "/formatos-2027/13.jpg",
+        reglas: "ONLY the Instagram post UI with the two-color split: problem tags on the left, OUR product on the right. NO people, NO hands, NO animals, NO scene.",
         id: "NEW2027_YOUR_PROBLEM_OUR_SOLUTION",
         style: "Instagram feed post with a two-color vertical split.",
         goal: ({ outputLang }) => `TU PROBLEMA - NUESTRA SOLUCIÓN: publicación de Instagram (cabecera con usuario y botón Seguir, iconos de like abajo). Imagen dividida: izquierda fondo gris claro con el título 'Tus problemas:' y 5-6 etiquetas oscuras con dolores del cliente; derecha fondo del color de la marca con 'Nuestra solución:' y el producto grande. Texto en ${outputLang}.`,
@@ -152,6 +167,7 @@ export const ANGULOS_2027: Angulo2027[] = [
     {
         numero: 14,
         referencia: "/formatos-2027/14.jpg",
+        reglas: "Two side-by-side photos of the same situation. Only hands allowed. NO faces, NO full people, NO animals.",
         id: "NEW2027_SPLIT_SCREEN",
         style: "Two side-by-side candid phone photos.",
         goal: ({ outputLang }) => `PANTALLA DIVIDIDA: dos fotos lado a lado desde el mismo punto de partida, una con el método común y otra con el producto. Etiqueta pequeña arriba de cada lado, un titular corto cruzando ambas fotos y una frase abajo de cada lado mostrando la diferencia. Texto en ${outputLang}.`,
@@ -162,6 +178,7 @@ export const ANGULOS_2027: Angulo2027[] = [
     {
         numero: 15,
         referencia: "/formatos-2027/15.jpg",
+        reglas: "One real photo of OUR product or service in use; people allowed only if needed for the action. NO animals unless the product is for animals.",
         id: "NEW2027_DONT_BUY_IF",
         style: "Candid action photo with bold headline overlay.",
         goal: ({ outputLang }) => `NO LO COMPRES SI…: foto real del producto o servicio en uso. Titular grande arriba en blanco con contorno: 'NO lo compres si…' + razón, subtexto debajo explicando para quién sí es, y una frase final abajo 'Es para ti si…'. Texto en ${outputLang}.`,
@@ -172,6 +189,7 @@ export const ANGULOS_2027: Angulo2027[] = [
     {
         numero: 16,
         referencia: "/formatos-2027/16.jpg",
+        reglas: "First-person point of view: only the viewer's own hands are visible. NO other people's faces, NO animals unless the product is for animals.",
         id: "NEW2027_POV",
         style: "First-person POV phone photo of an everyday moment.",
         goal: ({ outputLang }) => `POV DEL PROBLEMA: foto en primera persona (se ven las manos del espectador) viviendo una situación cotidiana con tensión, con el titular arriba 'POV: …' en texto blanco con contorno. El producto aparece en la escena como la solución. Texto en ${outputLang}.`,
@@ -182,6 +200,7 @@ export const ANGULOS_2027: Angulo2027[] = [
     {
         numero: 17,
         referencia: "/formatos-2027/17.jpg",
+        reglas: "ONLY a hand holding OUR product against a plain blue sky, plus floating comment screenshots. NO people, NO faces, NO animals, NO landscape, NO buildings.",
         id: "NEW2027_REVIEWS_PRODUCT",
         style: "Product held up against a plain sky, floating comment screenshots.",
         goal: ({ outputLang }) => `REVIEWS + IMAGEN DEL PRODUCTO: una mano sostiene el producto frente a un cielo azul liso, y alrededor flotan 5-6 capturas de comentarios de Facebook (foto de perfil, nombre, texto, 'Me gusta · Responder') con reseñas positivas del producto. Texto en ${outputLang}.`,
@@ -191,6 +210,7 @@ export const ANGULOS_2027: Angulo2027[] = [
     {
         numero: 18,
         referencia: "/formatos-2027/18.jpg",
+        reglas: "Comment bubble, headline and a photo of OUR product in use with timer labels. Only hands allowed. NO faces, NO full people, NO animals.",
         id: "NEW2027_OBJECTION_AUTOPSY",
         style: "Candid phone photo with timer and step labels.",
         goal: ({ outputLang }) => `AUTOPSIA DE UNA OBJECIÓN: arriba una burbuja de comentario con la objeción del cliente, un titular que la responde, y una foto real del producto en uso con etiquetas de tiempo o pasos (ej. '4 min', 'Resultado real') y un temporizador visible. Texto en ${outputLang}.`,
@@ -201,6 +221,7 @@ export const ANGULOS_2027: Angulo2027[] = [
     {
         numero: 19,
         referencia: "/formatos-2027/19.jpg",
+        reglas: "ONLY the incoming-call phone screen on a solid dark background with OUR product in the center and the two buttons. NO people, NO hands, NO animals, NO scene.",
         id: "NEW2027_INCOMING_CALL",
         style: "Smartphone incoming-call screen, dark solid gradient.",
         goal: ({ outputLang }) => `LLAMADA ENTRANTE: pantalla de llamada entrante del celular sobre fondo oscuro liso: arriba el texto 'Una vida sin [dolor del cliente]' y 'te está llamando…', el producto grande en el centro, y abajo los botones rojo 'Rechazar' y verde 'Aceptar'. Texto en ${outputLang}.`,
@@ -210,6 +231,7 @@ export const ANGULOS_2027: Angulo2027[] = [
     {
         numero: 20,
         referencia: "/formatos-2027/20.jpg",
+        reglas: "Two meme images side by side on a solid color background, as in a 'me before / me after' meme. Faces or animals are allowed ONLY inside those two meme images.",
         id: "NEW2027_MEME",
         style: "Simple meme layout on a solid color background.",
         goal: ({ outputLang }) => `ANUNCIO TIPO MEME: formato de meme 'yo antes / yo después' sobre fondo de color liso: dos imágenes graciosas lado a lado (personas, mascotas o caras exageradas) con textos cortos en tipografía monoespaciada arriba de cada una, relacionadas con el producto, y el nombre del producto pequeño abajo. Texto en ${outputLang}.`,
@@ -219,6 +241,7 @@ export const ANGULOS_2027: Angulo2027[] = [
     {
         numero: 21,
         referencia: "/formatos-2027/21.jpg",
+        reglas: "Hands packing an order on a work table with OUR product, box and handwritten note. Only hands. NO faces, NO full people, NO animals.",
         id: "NEW2027_REAL_ORDER",
         style: "Candid vertical phone photo of hands packing an order.",
         goal: ({ outputLang }) => `PEDIDO REAL DE CLIENTE: foto vertical casual de manos preparando un pedido sobre una mesa de trabajo (caja, papel de seda, nota escrita a mano, el producto). Titular arriba tipo 'Acompáñanos a preparar el pedido #1842' y una frase pequeña abajo. Texto en ${outputLang}.`,
