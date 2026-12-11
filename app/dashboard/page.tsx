@@ -12,6 +12,9 @@ import { toPng, toJpeg } from "html-to-image";
 import { runWithConcurrency } from "@/app/lib/concurrency";
 import { withRetry, RetryableHttpError, parseRetryAfterMs } from "@/app/lib/retry";
 import { apimartFetch, APIMART_KEYS_URL } from "@/app/lib/apimart";
+import BrandKitPanel from "./BrandKitPanel";
+import { Business, BrandKit, acceptedKit, brandPromptBlock, brandForFrame, loadGoogleFont, newId, emptyKit, toPngDataUrl } from "./brandKit";
+import { pullAndMerge, pushBusinesses, deleteBusinessRemote, CloudState } from "@/app/lib/businessSync";
 
 const LIBRARY_OF_CLOSURES = [
     { cat: "Cierre Directo", text: "¿Te parece bien si te envío el enlace de pago ahora mismo para que aproveches la promoción?" },
@@ -203,6 +206,7 @@ export const UGC_REALISM_LEVELS: UgcRealismLevel[] = [
 interface Project {
     id: string;
     name: string;
+    businessId?: string; // proyecto (negocio) al que pertenece este producto
     productName?: string;
     targetAudience?: string;
     productPreview: string;
@@ -262,6 +266,7 @@ interface SavedAd {
     image: string;
     angle: string;
     projectName: string;
+    businessId?: string;
     savedAt: number;
     copy?: string;
 }
@@ -357,7 +362,7 @@ function UgcSection({ title, icon, isOpen, onToggle, children }: { title: string
                 }}
             >
                 <span style={{ display: "flex", alignItems: "center", gap: 8 }}>{icon}{title}</span>
-                {isOpen ? <ChevronDown size={16} color="#9CA3AF" /> : <ChevronRight size={16} color="#9CA3AF" />}
+                {isOpen ? <ChevronDown size={16} color="#A6A8B6" /> : <ChevronRight size={16} color="#A6A8B6" />}
             </button>
             {isOpen && (
                 <div style={{ padding: 16, display: "flex", flexDirection: "column", gap: 16 }}>
@@ -376,6 +381,15 @@ export default function Dashboard() {
     const [weekActivity, setWeekActivity] = useState<number[]>([0, 0, 0, 0, 0, 0, 0]);
     const [isLoading, setIsLoading] = useState(false);
     const [projects, setProjects] = useState<Project[]>([]);
+    // Proyectos = negocios. Cada uno tiene sus productos (Project.businessId) y su kit de marca.
+    const [businesses, setBusinesses] = useState<Business[]>([]);
+    const [businessesLoaded, setBusinessesLoaded] = useState(false);
+    const [activeBusinessId, setActiveBusinessId] = useState<string | null>(null);
+    const [cloudState, setCloudState] = useState<CloudState>("off");
+    const [showBusinessMenu, setShowBusinessMenu] = useState(false);
+    const [showNewBusinessModal, setShowNewBusinessModal] = useState(false);
+    const [newBusinessName, setNewBusinessName] = useState("");
+    const [newBusinessDesc, setNewBusinessDesc] = useState("");
     const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
     const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
     const [apiKey, setApiKey] = useState("");
@@ -1462,7 +1476,21 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
     const [newVideoUrl, setNewVideoUrl] = useState("");
     const [showApiModal, setShowApiModal] = useState(false);
     const [tempApiKey, setTempApiKey] = useState("");
-    const activeProject = projects.find(p => p.id === activeProjectId) || null;
+    const activeBusiness = businesses.find(b => b.id === activeBusinessId) || null;
+    const activeKit = acceptedKit(activeBusiness);
+    // Productos del proyecto (negocio) activo. Los que aún no tienen businessId se muestran
+    // hasta que la migración los asigne.
+    const bizProjects = projects.filter(p => !activeBusinessId || !p.businessId || p.businessId === activeBusinessId);
+    const activeProjectRaw = projects.find(p => p.id === activeProjectId) || null;
+    // Con un kit de marca ACEPTADO, el producto toma los colores, la fuente y el logo del kit:
+    // así todas las herramientas que leen activeProject (creativos, landing, etc.) usan el kit.
+    const activeProject: Project | null = activeProjectRaw && activeKit ? {
+        ...activeProjectRaw,
+        primaryColor: activeKit.colors.primary,
+        secondaryColor: activeKit.colors.secondary,
+        font: activeKit.headingFont,
+        logoPreview: activeKit.logo || activeProjectRaw.logoPreview,
+    } : activeProjectRaw;
 
     const [generatingCopyIndex, setGeneratingCopyIndex] = useState<number | null>(null);
 
@@ -1723,6 +1751,7 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
     // Library State
     const [library, setLibrary] = useState<SavedAd[]>([]);
     const [libProjectFilter, setLibProjectFilter] = useState("all");
+    const bizLibrary = library.filter(ad => !activeBusinessId || !ad.businessId || ad.businessId === activeBusinessId);
 
     // Helper for unique storage
     const getUKey = (base: string) => user ? `${base}_${user.email}` : base;
@@ -1855,6 +1884,103 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
         setLFaqs(activeProject.lFaqs || Array(10).fill({ q: "", a: "" }));
 
     }, [activeProjectId]);
+
+    // ===== Proyectos (negocios) + kit de marca =====
+    // Copia local en IndexedDB y sincronización con Supabase (tabla businesses).
+    useEffect(() => {
+        if (!user) return;
+        let cancelled = false;
+        (async () => {
+            const userId = (user as any).email || "global";
+            let local: Business[] = [];
+            try { local = await imageDB.getBusinesses(userId); } catch (e) { console.error(e); }
+            if (cancelled) return;
+            if (local.length) setBusinesses(local);
+            setCloudState("syncing");
+            let merged = local;
+            let state: CloudState = "error";
+            try { ({ merged, state } = await pullAndMerge(local, (user as any).id)); } catch (e) { console.error(e); }
+            if (cancelled) return;
+            if (!merged.length) {
+                // Primera vez: se crea un proyecto con lo que ya existía.
+                const first: Business = { id: newId(), name: "Mi negocio", createdAt: Date.now(), updatedAt: Date.now() };
+                merged = [first];
+                if (state === "ok") state = await pushBusinesses([first]);
+            }
+            setBusinesses(merged);
+            setCloudState(state);
+            const saved = localStorage.getItem(getUKey("clickads_active_business"));
+            setActiveBusinessId(merged.some(b => b.id === saved) ? saved : merged[0].id);
+            setBusinessesLoaded(true);
+        })();
+        return () => { cancelled = true; };
+    }, [user]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    useEffect(() => {
+        if (!user || !businessesLoaded) return;
+        imageDB.saveBusinesses((user as any).email || "global", businesses).catch(console.error);
+    }, [businesses, businessesLoaded, user]);
+
+    useEffect(() => {
+        if (!user || !activeBusinessId) return;
+        localStorage.setItem(getUKey("clickads_active_business"), activeBusinessId);
+    }, [activeBusinessId, user]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    // Migración: los productos y anuncios guardados antes de existir los proyectos pasan al proyecto activo.
+    useEffect(() => {
+        if (!businessesLoaded || !activeBusinessId) return;
+        if (projects.some(p => !p.businessId)) setProjects(prev => prev.map(p => p.businessId ? p : { ...p, businessId: activeBusinessId }));
+        if (library.some(a => !a.businessId)) setLibrary(prev => prev.map(a => a.businessId ? a : { ...a, businessId: activeBusinessId }));
+    }, [businessesLoaded, activeBusinessId, projects, library]);
+
+    // Fuentes del kit activo disponibles en toda la app (vista previa en tarjetas y landing).
+    useEffect(() => {
+        loadGoogleFont(activeKit?.headingFont);
+        loadGoogleFont(activeKit?.bodyFont);
+    }, [activeKit?.headingFont, activeKit?.bodyFont]);
+
+    const syncBusiness = async (b: Business) => setCloudState(await pushBusinesses([b]));
+
+    const switchBusiness = (id: string) => {
+        setActiveBusinessId(id);
+        setActiveProjectId(null);
+        setLibProjectFilter("all");
+        setShowBusinessMenu(false);
+    };
+
+    const createBusiness = () => {
+        const name = newBusinessName.trim();
+        if (!name) return;
+        const b: Business = { id: newId(), name, description: newBusinessDesc.trim() || undefined, createdAt: Date.now(), updatedAt: Date.now() };
+        setBusinesses(prev => [...prev, b]);
+        switchBusiness(b.id);
+        setNewBusinessName("");
+        setNewBusinessDesc("");
+        setShowNewBusinessModal(false);
+        setActiveTab("brand_kit");
+        syncBusiness(b);
+        setToast({ msg: `Proyecto "${name}" creado. Ahora crea su kit de marca.`, type: 'success' });
+    };
+
+    const saveBrandKit = (kit: BrandKit) => {
+        if (!activeBusiness) return;
+        const b: Business = { ...activeBusiness, brandKit: kit, updatedAt: Date.now() };
+        setBusinesses(prev => prev.map(x => x.id === b.id ? b : x));
+        syncBusiness(b);
+    };
+
+    const deleteBusiness = async (id: string) => {
+        if (businesses.length <= 1) { setToast({ msg: "Debe quedar al menos un proyecto", type: 'error' }); return; }
+        const b = businesses.find(x => x.id === id);
+        const count = projects.filter(p => p.businessId === id).length;
+        if (!confirm(`¿Eliminar el proyecto "${b?.name}"${count ? ` y sus ${count} productos` : ""}? No se puede deshacer.`)) return;
+        const rest = businesses.filter(x => x.id !== id);
+        setBusinesses(rest);
+        setProjects(prev => prev.filter(p => p.businessId !== id));
+        setLibrary(prev => prev.filter(a => a.businessId !== id));
+        if (activeBusinessId === id) switchBusiness(rest[0].id);
+        setCloudState(await deleteBusinessRemote(id));
+    };
 
     // Persistencia de Proyectos con IndexedDB (Capacidad Ilimitada)
     useEffect(() => {
@@ -2061,6 +2187,7 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
         const newProject: Project = {
             id: Math.random().toString(36).substr(2, 9),
             name: projectNameInput,
+            businessId: activeBusinessId || undefined,
             productName: productNameInput,
             targetAudience: targetAudienceInput,
             productPreview: newProjectPreview || "",
@@ -2190,7 +2317,10 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
         1. BAN ON META-TEXT: DO NOT RENDER "${activeProject.primaryColor}" OR "${activeProject.secondaryColor}" AS TEXT.
         2. NO TECHNICAL LABELS: NEVER write "CABECERA", "SUBTITULAR", "TITULAR", etc.
         3. REGLA DE IDIOMA Y PRECISIÓN (MÁXIMA PRIORIDAD): TODO EL TEXTO DEBE ESTAR 100% EN ESPAÑOL. Usa el nombre exacto del producto. NUNCA uses sinónimos incorrectos (ej: no uses "GORRO" si el producto es un "SOMBRERO"). Usa ortografía perfecta. No escribas "INSCRÁLA AT ACIÓN" ni palabras inventadas.
-        4. FONT STYLE: USE VERY BOLD, CLEAN SANS-SERIF fonts.`;
+        4. FONT STYLE: ${activeKit ? `follow the BRAND KIT typography below (${activeKit.headingFont}-style headlines).` : "USE VERY BOLD, CLEAN SANS-SERIF fonts."}${brandPromptBlock(activeBusiness)}`;
+        // Formatos 2027: el kit solo tiñe los elementos diseñados; nunca pisa las reglas del formato.
+        const formatBrand = activeKit ? `
+BRAND KIT (secondary to the STRICT RULES): if the format has designed elements (backgrounds, badges, buttons, headline boxes), use the brand colors ${activeKit.colors.primary}, ${activeKit.colors.secondary} and ${activeKit.colors.accent}, and a ${activeKit.headingFont}-style typeface for designed headlines. Handwritten, screenshot or native-app text keeps the format's own look. Never write color codes or font names.` : "";
 
         const goalCtx = { outputLang, productName: activeProject.productName, targetAudience: activeProject.targetAudience };
 
@@ -2242,6 +2372,7 @@ VISUAL STYLE: ${adType.style}
 DO NOT turn it into a polished studio or lifestyle advertising photo unless the example is one. DO NOT add headlines, badges, buttons or decorations that the format does not have.
 PRODUCT: "${activeProject.productName || 'the product in image 1'}". TARGET AUDIENCE (use it ONLY to write the text; NEVER draw the audience, their pets, their family or their lifestyle in the image): "${activeProject.targetAudience || 'general'}".
 TEXT RULES: all visible text 100% in ${outputLang}, perfect spelling, exact product name, never render color codes or technical labels.${hookInstruction} ${customContext} ${priceOverlay} ${ctaOverlay} ASPECT RATIO: ${selectedOutputSize || '1:1'}.
+${formatBrand}
 REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                         : null;
                     const finalPrompt = formatPrompt ?? `Create a high quality commercial ad image. Professional photography style: ${adType.style}. AD CREATIVE OBJECTIVE: ${adType.goal(goalCtx)}.${hookInstruction} ${brandingContext} ${customContext} ${priceOverlay} ${ctaOverlay} DIMENSIONS: ${selectedOutputSize || '1:1'}. Variation ${index + 1}`;
@@ -2386,7 +2517,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
 
     const saveToLibrary = (image: string, angle: string, copy?: string) => {
         if (library.some(item => item.image === image)) { setToast({ msg: "Ya está en tu biblioteca", type: 'success' }); return; }
-        const newAd: SavedAd = { id: Math.random().toString(36).substr(2, 9), image, angle: angle || "Mix", projectName: activeProject?.name || "Global", savedAt: Date.now(), copy };
+        const newAd: SavedAd = { id: Math.random().toString(36).substr(2, 9), image, angle: angle || "Mix", projectName: activeProject?.name || "Global", businessId: activeBusinessId || undefined, savedAt: Date.now(), copy };
         const newLib = [newAd, ...library];
         setLibrary(newLib);
         setToast({ msg: "¡Guardado con éxito!", type: 'success' });
@@ -2547,7 +2678,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
             }
 
             const customContext = activeProject.userPrompt ? ` INSTRUCCIONES ADICIONALES: ${activeProject.userPrompt}.` : "";
-            const prompt = `Crea un gráfico para una landing page. DIMENSIONES: ${selectedOutputSize || '(447x800)'}. CATEGORÍA: ${landingCategory}. IDIOMA: ${language}. ${specificPrompt} ${customContext} ${colorStyle} ORTOGRAFÍA PERFECTA EN ${language}. CALIDAD 8K.`;
+            const prompt = `Crea un gráfico para una landing page. DIMENSIONES: ${selectedOutputSize || '(447x800)'}. CATEGORÍA: ${landingCategory}. IDIOMA: ${language}. ${specificPrompt} ${customContext} ${colorStyle}${brandPromptBlock(activeBusiness)} ORTOGRAFÍA PERFECTA EN ${language}. CALIDAD 8K.`;
 
             const url = "gemini-3.1-flash-image-preview"; // modelo servido por APIMart
             const res = await apimartFetch(apiKey, url, {
@@ -2998,6 +3129,8 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
         const w = pagesFrameRef.current?.contentWindow;
         if (!w) return;
         if (apiKey) w.postMessage({ type: "clickads-apimart-key", key: apiKey }, window.location.origin);
+        const brand = brandForFrame(activeBusiness);
+        w.postMessage(brand || { type: "clickads-brand", clear: true }, window.location.origin);
         if (pagePrefill) {
             w.postMessage({ type: "clickads-prefill", ...pagePrefill }, window.location.origin);
             setPagePrefill(null);
@@ -3016,6 +3149,13 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
     useEffect(() => {
         if (activeTab === 'paginas' && apiKey) pagesFrameRef.current?.contentWindow?.postMessage({ type: "clickads-apimart-key", key: apiKey }, window.location.origin);
     }, [apiKey, activeTab]);
+
+    // Kit de marca del proyecto → Página de Producto (colores y tipografías).
+    useEffect(() => {
+        if (activeTab !== 'paginas') return;
+        const brand = brandForFrame(activeBusiness);
+        pagesFrameRef.current?.contentWindow?.postMessage(brand || { type: "clickads-brand", clear: true }, window.location.origin);
+    }, [activeTab, activeBusinessId, activeKit?.updatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
 
 
     const handleObjections = async () => {
@@ -3311,7 +3451,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
 
     const ColorPicker = ({ label, color, onChange }: { label: string, color: string, onChange: (c: string) => void }) => (
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            <label style={{ fontSize: 11, fontWeight: 800, color: "#9CA3AF", textTransform: "uppercase" }}>{label}</label>
+            <label style={{ fontSize: 11, fontWeight: 800, color: "#A6A8B6", textTransform: "uppercase" }}>{label}</label>
             <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
                 <div style={{ position: "relative", width: 44, height: 44, borderRadius: 12, border: "2px solid rgba(255,255,255,0.1)", background: color, cursor: "pointer", overflow: "hidden" }}>
                     <input type="color" value={color} onChange={(e) => onChange(e.target.value)} style={{ position: "absolute", top: -10, left: -10, width: 64, height: 64, cursor: "pointer" }} />
@@ -3376,11 +3516,11 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
     };
 
     return (
-        <div style={{ background: "#030303", minHeight: "100vh", color: "#fff", fontFamily: "Inter, sans-serif", display: "flex" }}>
+        <div style={{ background: "#0C0D11", minHeight: "100vh", color: "#fff", fontFamily: "Inter, sans-serif", display: "flex" }}>
             {tutorialVideoOpen && (
                 <div style={{ position: 'fixed', inset: 0, zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.8)', padding: 24 }}>
                     <div style={{ position: 'relative', width: '100%', maxWidth: 1000, background: '#000', borderRadius: 24, boxShadow: '0 25px 50px -12px rgba(0,0,0,0.8)' }}>
-                        <button onClick={() => setTutorialVideoOpen(null)} style={{ position: 'absolute', top: -20, right: -20, background: '#EF4444', border: 'none', color: '#fff', width: 40, height: 40, borderRadius: 20, cursor: 'pointer', zIndex: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 12px rgba(0,0,0,0.5)' }}>
+                        <button onClick={() => setTutorialVideoOpen(null)} style={{ position: 'absolute', top: -20, right: -20, background: '#FF6B70', border: 'none', color: '#fff', width: 40, height: 40, borderRadius: 20, cursor: 'pointer', zIndex: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 12px rgba(0,0,0,0.5)' }}>
                             <X size={20} />
                         </button>
                         <div style={{ position: "relative", paddingBottom: "56.25%", height: 0, borderRadius: 24, overflow: 'hidden' }}>
@@ -3397,25 +3537,27 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
             <style>{`
                 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
                 ${GOOGLE_FONTS.map(f => `@import url('https://fonts.googleapis.com/css2?family=${f.replace(/ /g, '+')}:wght@400;700;900&display=swap');`).join('\n')}
-                .glass-card { background: rgba(10, 10, 15, 0.8); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 32px; backdrop-filter: blur(12px); }
-                .btn-primary { background: #8B5CF6; color: #fff; border: none; padding: 16px 32px; border-radius: 16px; font-weight: 800; cursor: pointer; transition: 0.2s; display: flex; align-items: center; gap: 10px; }
-                .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 10px 30px rgba(139, 92, 246, 0.4); }
-                .input-field { background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 16px; color: #fff; padding: 16px; width: 100%; outline: none; transition: 0.2s; }
-                .input-field option { background: #111; color: #fff; }
+                .glass-card { background: rgba(16, 18, 22, 0.8); border: 1px solid #2A2B35; border-radius: 28px; backdrop-filter: blur(12px); }
+                .btn-primary { background: #6E38F7; color: #fff; border: none; padding: 16px 32px; border-radius: 12px; font-weight: 600; cursor: pointer; transition: 0.2s; display: flex; align-items: center; gap: 10px; }
+                .btn-primary:hover { background: #5B2AE0; transform: translateY(-1px); box-shadow: var(--glow-violeta); }
+                .input-field { background: rgba(255, 255, 255, 0.04); border: 1px solid #2A2B35; border-radius: 8px; color: #fff; padding: 16px; width: 100%; outline: none; transition: 0.2s; }
+                .input-field:focus { border-color: #6E38F7; }
+                .input-field option { background: #101216; color: #fff; }
 
-                .nav-item { display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-radius: 12px; cursor: pointer; transition: 0.2s; color: #6B7280; font-weight: 600; font-size: 14px; border: 1px solid transparent; }
+                .nav-item { display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-radius: 12px; cursor: pointer; transition: 0.2s; color: #8B8E9C; font-weight: 600; font-size: 14px; border: 1px solid transparent; }
+                .nav-badge { font-size: 10px; line-height: 14px; letter-spacing: 0.04em; font-weight: 600; background: rgba(110,56,247,0.18); color: #B9A3FF; padding: 2px 6px; border-radius: 6px; margin-left: 8px; }
                 .nav-item:hover { color: #D1D5DB; background: rgba(255,255,255,0.03); }
-                .nav-item.active { background: rgba(139,92,246,0.08); border-color: rgba(139,92,246,0.15); color: #8B5CF6; }
+                .nav-item.active { background: rgba(110, 56, 247,0.14); border-color: rgba(110, 56, 247,0.28); color: #A084FF; }
                 .project-card { background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05); border-radius: 24px; padding: 24px; cursor: pointer; transition: 0.2s; }
-                .project-card:hover { border-color: #8B5CF6; background: rgba(255,255,255,0.04); }
-                .community-cat { padding: 8px 16px; border-radius: 8px; cursor: pointer; font-weight: 700; font-size: 14px; color: #9CA3AF; transition: 0.2s; display: flex; align-items: center; gap: 8px; }
-                .community-cat.active { background: #8B5CF6; color: #fff; }
+                .project-card:hover { border-color: #6E38F7; background: rgba(255,255,255,0.04); }
+                .community-cat { padding: 8px 16px; border-radius: 8px; cursor: pointer; font-weight: 700; font-size: 14px; color: #A6A8B6; transition: 0.2s; display: flex; align-items: center; gap: 8px; }
+                .community-cat.active { background: #6E38F7; color: #fff; }
                 .post-card { background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05); border-radius: 20px; padding: 24px; margin-bottom: 20px; transition: 0.2s; position: relative; }
                 .stat-card { background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05); border-radius: 24px; padding: 24px; display: flex; flex-direction: column; gap: 12px; }
                 .home-stat { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.07); border-radius: 20px; padding: 28px 24px; display:flex; flex-direction:column; gap:8px; transition:0.2s; }
-                .home-stat:hover { border-color: rgba(139,92,246,0.25); background: rgba(139,92,246,0.04); }
+                .home-stat:hover { border-color: rgba(110, 56, 247,0.25); background: rgba(110, 56, 247,0.04); }
                 .home-tool-card { background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06); border-radius: 20px; padding: 24px; cursor:pointer; transition:0.2s; display:flex; flex-direction:column; gap:12px; }
-                .home-tool-card:hover { border-color: rgba(139,92,246,0.3); background: rgba(139,92,246,0.04); transform: translateY(-2px); }
+                .home-tool-card:hover { border-color: rgba(110, 56, 247,0.3); background: rgba(110, 56, 247,0.04); transform: translateY(-2px); }
                 .home-proj-row { display:flex; align-items:center; gap:16px; padding:14px 20px; border-radius:14px; transition:0.2s; cursor:pointer; }
                 .home-proj-row:hover { background: rgba(255,255,255,0.04); }
                 @keyframes fadeInUp { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }
@@ -3423,13 +3565,13 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                 .bar-col { display:flex; flex-direction:column; align-items:center; gap:6px; flex:1; }
 
                 /* SLA Specific Styles */
-                .hero-card { background: #0A0A0A; border: 1px solid rgba(255,255,255,0.05); border-radius: 24px; padding: 40px; position: relative; overflow: hidden; }
+                .hero-card { background: #101216; border: 1px solid rgba(255,255,255,0.05); border-radius: 24px; padding: 40px; position: relative; overflow: hidden; }
                 .lesson-item { display: flex; align-items: center; gap: 16px; padding: 12px 16px; border-radius: 12px; cursor: pointer; transition: 0.2s; }
                 .lesson-item:hover { background: rgba(255,255,255,0.03); transform: translateX(4px); }
-                .btn-purple { background: #8B5CF6; color: #fff; border: none; padding: 14px 24px; border-radius: 12px; font-weight: 800; cursor: pointer; transition: 0.2s; width: 100%; font-size: 14px; }
-                .btn-purple:hover { background: #7C3AED; transform: scale(1.02); }
+                .btn-purple { background: #6E38F7; color: #fff; border: none; padding: 14px 24px; border-radius: 12px; font-weight: 800; cursor: pointer; transition: 0.2s; width: 100%; font-size: 14px; }
+                .btn-purple:hover { background: #5B2AE0; transform: scale(1.02); }
                 .progress-bar { height: 6px; background: rgba(255,255,255,0.05); border-radius: 10px; overflow: hidden; position: relative; }
-                .progress-fill { height: 100%; background: #8B5CF6; border: 1px solid rgba(255,255,255,0.05); }
+                .progress-fill { height: 100%; background: #6E38F7; border: 1px solid rgba(255,255,255,0.05); }
 
                 .image-zoom-container:hover .hover-zoom { transform: scale(1.05); }
                 .image-zoom-container:hover .zoom-overlay { opacity: 1 !important; }
@@ -3451,15 +3593,16 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
             `}</style>
 
             {/* Sidebar */}
-            <aside style={{ width: 280, borderRight: "1px solid rgba(255,255,255,0.05)", padding: "40px 24px", display: "flex", flexDirection: "column", height: "100vh", position: "fixed", background: "#050505" }}>
+            <aside style={{ width: 280, borderRight: "1px solid rgba(255,255,255,0.05)", padding: "40px 24px", display: "flex", flexDirection: "column", height: "100vh", position: "fixed", background: "#0C0D11" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 48, padding: "0 12px" }}>
-                    <img src="/logo.png" alt="ClickAds" style={{ width: 34, height: 34, objectFit: "contain", borderRadius: 8 }} />
-                    <span style={{ fontSize: 24, fontWeight: 900, letterSpacing: "-1px" }}>ClickAds</span>
+                    <img src="/brand/isotipo.svg" alt="" style={{ width: 34, height: 34 }} />
+                    <img src="/brand/logotipo-negativo.png" alt="ClickAds" style={{ height: 26, width: "auto" }} />
                 </div>
                 <nav style={{ display: "flex", flexDirection: "column", gap: 6, flex: 1, overflowY: 'auto' }} className="custom-scrollbar">
                     <div className={`nav-item ${activeTab === 'home' ? 'active' : ''}`} onClick={() => { setActiveTab('home'); setActiveProjectId(null); }}><Home size={18} /> Inicio</div>
-                    <div className={`nav-item ${activeTab === 'generator' ? 'active' : ''}`} onClick={() => { setActiveTab('generator'); setActiveProjectId(null); }}><Sparkles size={18} /> Genera Creativos <span style={{ fontSize: 9, background: "#6E38F7", color: "#fff", padding: "2px 6px", borderRadius: 4, marginLeft: 8, fontWeight: 900 }}>PRO</span></div>
-                    <div className={`nav-item ${activeTab === 'paginas' ? 'active' : ''}`} onClick={() => { setActiveTab('paginas'); setActiveProjectId(null); }}><Globe size={18} /> Página de Producto <span style={{ fontSize: 9, background: "#6E38F7", color: "#fff", padding: "2px 6px", borderRadius: 4, marginLeft: 8, fontWeight: 900 }}>PRO</span></div>
+                    <div className={`nav-item ${activeTab === 'brand_kit' ? 'active' : ''}`} onClick={() => setActiveTab('brand_kit')}><Palette size={18} /> Kit de marca {activeBusiness && !activeKit && <span className="nav-badge">Crear</span>}</div>
+                    <div className={`nav-item ${activeTab === 'generator' ? 'active' : ''}`} onClick={() => { setActiveTab('generator'); setActiveProjectId(null); }}><Sparkles size={18} /> Genera Creativos <span className="nav-badge">PRO</span></div>
+                    <div className={`nav-item ${activeTab === 'paginas' ? 'active' : ''}`} onClick={() => { setActiveTab('paginas'); setActiveProjectId(null); }}><Globe size={18} /> Página de Producto <span className="nav-badge">PRO</span></div>
                     <div className={`nav-item ${activeTab === 'ugc_generator' ? 'active' : ''}`} onClick={() => { setActiveTab('ugc_generator'); setActiveProjectId(null); }}><Sparkles size={18} /> UGC Image Generator</div>
                     <div className={`nav-item ${activeTab === 'wa_reviews' ? 'active' : ''}`} onClick={() => { setActiveTab('wa_reviews'); setActiveProjectId(null); }}><MessageSquare size={18} /> WhatsApp Reviews AI</div>
                     <div className={`nav-item ${activeTab === 'review_photos' ? 'active' : ''}`} onClick={() => { setActiveTab('review_photos'); setActiveProjectId(null); }}><Award size={18} /> Fotos de Reseña</div>
@@ -3481,22 +3624,63 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                     <div className={`nav-item ${activeTab === 'settings' ? 'active' : ''}`} onClick={() => setActiveTab('settings')}><Settings size={18} /> Configuración</div>
                 </nav>
 
+                {/* Proyecto activo (negocio) + selector */}
+                {user && activeBusiness && (
+                    <div style={{ position: "relative", margin: "16px 0 12px" }}>
+                        <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", color: "#6B7280", padding: "0 4px 6px" }}>PROYECTO</div>
+                        <button onClick={() => setShowBusinessMenu(v => !v)} style={{ width: "100%", display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", background: "rgba(110,56,247,0.08)", border: "1px solid rgba(110,56,247,0.25)", borderRadius: 14, color: "#fff", cursor: "pointer", textAlign: "left" }}>
+                            <div style={{ width: 34, height: 34, borderRadius: 10, flex: "none", background: activeKit?.logo ? "#fff" : (activeKit?.colors.primary || "#6E38F7"), display: "grid", placeItems: "center", overflow: "hidden", fontWeight: 900, fontSize: 15 }}>
+                                {activeKit?.logo ? <img src={activeKit.logo} alt="" style={{ width: "90%", height: "90%", objectFit: "contain" }} /> : activeBusiness.name.slice(0, 1).toUpperCase()}
+                            </div>
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                                <div style={{ fontSize: 14, fontWeight: 800, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", fontFamily: activeKit ? `"${activeKit.headingFont}", sans-serif` : undefined }}>{activeBusiness.name}</div>
+                                <div style={{ fontSize: 10, color: activeKit ? "#3DD68C" : "#A6A8B6" }}>{activeKit ? "Kit de marca activo" : "Sin kit de marca"}</div>
+                            </div>
+                            <ChevronDown size={16} style={{ transform: showBusinessMenu ? "rotate(180deg)" : undefined, transition: "0.2s", color: "#A6A8B6" }} />
+                        </button>
+                        {showBusinessMenu && <div onClick={() => setShowBusinessMenu(false)} style={{ position: "fixed", inset: 0, zIndex: 40 }} />}
+                        {showBusinessMenu && (
+                            <div style={{ position: "absolute", bottom: "calc(100% + 6px)", left: 0, right: 0, background: "#101216", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 14, padding: 6, zIndex: 50, boxShadow: "0 18px 40px rgba(0,0,0,0.5)", maxHeight: 340, overflowY: "auto" }} className="custom-scrollbar">
+                                {businesses.map(b => {
+                                    const k = acceptedKit(b);
+                                    return (
+                                        <div key={b.id} onClick={() => switchBusiness(b.id)} style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 10px", borderRadius: 10, cursor: "pointer", background: b.id === activeBusinessId ? "rgba(110,56,247,0.12)" : "transparent" }}>
+                                            <div style={{ width: 26, height: 26, borderRadius: 8, flex: "none", background: k?.logo ? "#fff" : (k?.colors.primary || "#2A2D36"), display: "grid", placeItems: "center", overflow: "hidden", fontSize: 12, fontWeight: 900 }}>
+                                                {k?.logo ? <img src={k.logo} alt="" style={{ width: "90%", height: "90%", objectFit: "contain" }} /> : b.name.slice(0, 1).toUpperCase()}
+                                            </div>
+                                            <span style={{ flex: 1, fontSize: 13, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{b.name}</span>
+                                            {b.id === activeBusinessId && <CheckCircle2 size={14} color="#A084FF" />}
+                                            {businesses.length > 1 && <button title="Eliminar proyecto" onClick={(e) => { e.stopPropagation(); deleteBusiness(b.id); }} style={{ background: "none", border: "none", color: "#4B5563", cursor: "pointer", padding: 2 }}><Trash2 size={13} /></button>}
+                                        </div>
+                                    );
+                                })}
+                                <div onClick={() => { setShowBusinessMenu(false); setShowNewBusinessModal(true); }} style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px", borderRadius: 10, cursor: "pointer", color: "#A084FF", fontWeight: 800, fontSize: 13, borderTop: "1px solid rgba(255,255,255,0.06)", marginTop: 4 }}>
+                                    <Plus size={15} /> Nuevo proyecto
+                                </div>
+                                <div style={{ fontSize: 10, color: "#6B7280", padding: "4px 10px 6px" }}>
+                                    {cloudState === "ok" ? "☁️ Guardado en la nube" : cloudState === "syncing" ? "Sincronizando…" : cloudState === "no-session" ? "Solo en este navegador: cierra sesión y vuelve a entrar para guardar en la nube" : cloudState === "no-table" ? "Solo en este navegador (falta crear la tabla en Supabase)" : "Solo en este navegador"}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                )}
+
                 {user && (
                     <div style={{ padding: "16px", background: "rgba(255,255,255,0.02)", borderRadius: 16, marginBottom: 24, display: "flex", alignItems: "center", gap: 12, border: "1px solid rgba(255,255,255,0.05)" }}>
                         <img src={getAvatarUrl()} style={{ width: 36, height: 36, borderRadius: 10, background: "rgba(255,255,255,0.05)" }} />
                         <div style={{ flex: 1, minWidth: 0 }}>
                             <div style={{ fontSize: 13, fontWeight: 800, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{user.name}</div>
-                            <div style={{ fontSize: 10, color: "#6B7280", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{user.email}</div>
+                            <div style={{ fontSize: 10, color: "#8B8E9C", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{user.email}</div>
                         </div>
                     </div>
                 )}
 
 
                 <div style={{ marginTop: "auto", display: "flex", flexDirection: "column", gap: 16 }}>
-                    <button onClick={() => { setTempApiKey(apiKey); setShowApiModal(true); }} style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "#9CA3AF", padding: "12px 24px", borderRadius: 100, fontSize: 13, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}><Key size={14} /> Configuración API</button>
+                    <button onClick={() => { setTempApiKey(apiKey); setShowApiModal(true); }} style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "#A6A8B6", padding: "12px 24px", borderRadius: 100, fontSize: 13, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}><Key size={14} /> Configuración API</button>
                     <button
-                        onClick={() => { localStorage.removeItem("clickads_user"); router.push("/login"); }}
-                        style={{ color: "#4B5563", background: "none", border: "none", fontSize: 13, fontWeight: 600, display: "flex", alignItems: "center", gap: 8, padding: "0 24px", cursor: "pointer", textAlign: "left" }}
+                        onClick={async () => { localStorage.removeItem("clickads_user"); try { await supabase.auth.signOut(); } catch { } router.push("/login"); }}
+                        style={{ color: "#6B6E7B", background: "none", border: "none", fontSize: 13, fontWeight: 600, display: "flex", alignItems: "center", gap: 8, padding: "0 24px", cursor: "pointer", textAlign: "left" }}
                     >
                         <LogOut size={14} /> Cerrar Sesión
                     </button>
@@ -3506,21 +3690,48 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
             {/* Main Content */}
             <main style={{ marginLeft: 300, flex: 1, padding: "40px 20px", overflowX: 'hidden' }}>
 
+                {activeTab === 'brand_kit' && activeBusiness && (
+                    <BrandKitPanel
+                        business={activeBusiness}
+                        apiKey={apiKey}
+                        onSave={saveBrandKit}
+                        notify={(msg, type) => setToast({ msg, type })}
+                        onOpenSettings={() => { setTempApiKey(apiKey); setShowApiModal(true); }}
+                    />
+                )}
+
+                {showNewBusinessModal && (
+                    <div onClick={() => setShowNewBusinessModal(false)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.7)", backdropFilter: "blur(6px)", zIndex: 1000, display: "grid", placeItems: "center", padding: 20 }}>
+                        <div onClick={e => e.stopPropagation()} style={{ width: "100%", maxWidth: 460, background: "#101216", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 24, padding: 32 }}>
+                            <h2 style={{ fontSize: 22, fontWeight: 900, margin: "0 0 6px" }}>Nuevo proyecto</h2>
+                            <p style={{ color: "#A6A8B6", fontSize: 13, margin: "0 0 22px" }}>Cada proyecto es un negocio, con sus productos, creativos y su propio kit de marca.</p>
+                            <label style={{ fontSize: 11, fontWeight: 700, color: "#A6A8B6", letterSpacing: "0.06em" }}>NOMBRE DEL NEGOCIO</label>
+                            <input autoFocus value={newBusinessName} onChange={e => setNewBusinessName(e.target.value)} onKeyDown={e => { if (e.key === "Enter") createBusiness(); }} placeholder="Ej: Plant Power" style={{ width: "100%", margin: "8px 0 16px", background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 12, padding: "12px 14px", color: "#fff", fontSize: 14 }} />
+                            <label style={{ fontSize: 11, fontWeight: 700, color: "#A6A8B6", letterSpacing: "0.06em" }}>¿QUÉ VENDE? (OPCIONAL)</label>
+                            <textarea value={newBusinessDesc} onChange={e => setNewBusinessDesc(e.target.value)} rows={3} placeholder="Ej: proteína vegetal para deportistas" style={{ width: "100%", margin: "8px 0 22px", background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 12, padding: "12px 14px", color: "#fff", fontSize: 14, resize: "vertical", fontFamily: "inherit" }} />
+                            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
+                                <button onClick={() => setShowNewBusinessModal(false)} style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "#fff", padding: "12px 20px", borderRadius: 12, fontWeight: 700, cursor: "pointer" }}>Cancelar</button>
+                                <button onClick={createBusiness} disabled={!newBusinessName.trim()} style={{ background: "#6E38F7", border: "none", color: "#fff", padding: "12px 20px", borderRadius: 12, fontWeight: 800, cursor: "pointer", opacity: newBusinessName.trim() ? 1 : 0.5 }}>Crear proyecto</button>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
                 {/* ===== HOME TAB ===== */}
                 {activeTab === 'home' && (
                     <div style={{ width: "100%" }} className="anim-in">
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 40 }}>
                             <div>
                                 <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 8 }}>Bienvenido, {user?.name || "Usuario"}!</h1>
-                                <p style={{ color: "#9CA3AF" }}>Este es tu resumen de actividad en ClickAds.</p>
+                                <p style={{ color: "#A6A8B6" }}>Este es tu resumen de actividad en ClickAds.</p>
                             </div>
                             <div style={{ display: "flex", gap: 16 }}>
                                 <div className="home-stat">
-                                    <div style={{ fontSize: 10, fontWeight: 900, color: "#8B5CF6", textTransform: "uppercase" }}>Imágenes Generadas</div>
+                                    <div style={{ fontSize: 10, fontWeight: 900, color: "#A084FF", textTransform: "uppercase" }}>Imágenes Generadas</div>
                                     <div style={{ fontSize: 28, fontWeight: 900 }}>{projects.reduce((acc, p) => acc + (p.results?.length || 0), 0)}</div>
                                 </div>
                                 <div className="home-stat">
-                                    <div style={{ fontSize: 10, fontWeight: 900, color: "#10B981", textTransform: "uppercase" }}>Clases Subidas</div>
+                                    <div style={{ fontSize: 10, fontWeight: 900, color: "#3DD68C", textTransform: "uppercase" }}>Clases Subidas</div>
                                     <div style={{ fontSize: 28, fontWeight: 900 }}>{modules.reduce((acc, m) => acc + (m.videos?.length || 0), 0)}</div>
                                 </div>
                             </div>
@@ -3529,38 +3740,38 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                         <div style={{ display: "grid", gridTemplateColumns: "1.5fr 1fr", gap: 32 }}>
                             <div className="glass-card" style={{ padding: 32 }}>
                                 <h2 style={{ fontSize: 20, fontWeight: 900, marginBottom: 24, display: "flex", alignItems: "center", gap: 12 }}>
-                                    <PlayCircle size={24} color="#8B5CF6" /> Clases Disponibles
+                                    <PlayCircle size={24} color="#A084FF" /> Clases Disponibles
                                 </h2>
                                 <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
                                     {modules.flatMap(m => m.videos).slice(0, 2).map((video, idx) => (
                                         <div key={video.id} className="home-proj-row" onClick={() => { setActiveTab('tutorials'); setActiveVideoId(video.id); }}>
-                                            <div style={{ width: 48, height: 48, borderRadius: 12, background: "rgba(139, 92, 246, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#8B5CF6" }}>
-                                                <Play size={20} fill="#8B5CF6" />
+                                            <div style={{ width: 48, height: 48, borderRadius: 12, background: "rgba(110, 56, 247, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#A084FF" }}>
+                                                <Play size={20} fill="#6E38F7" />
                                             </div>
                                             <div style={{ flex: 1 }}>
                                                 <div style={{ fontWeight: 800, fontSize: 15 }}>{video.title}</div>
-                                                <div style={{ fontSize: 12, color: "#6B7280" }}>Módulo de aprendizaje</div>
+                                                <div style={{ fontSize: 12, color: "#8B8E9C" }}>Módulo de aprendizaje</div>
                                             </div>
-                                            <ChevronRight size={18} color="#4B5563" />
+                                            <ChevronRight size={18} color="#6B6E7B" />
                                         </div>
                                     ))}
                                     {modules.flatMap(m => m.videos).length === 1 && (
                                         <div className="home-proj-row" style={{ opacity: 0.5 }}>
-                                            <div style={{ width: 48, height: 48, borderRadius: 12, background: "rgba(255,255,255,0.02)", border: "1px dashed rgba(255,255,255,0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#6B7280" }}>
+                                            <div style={{ width: 48, height: 48, borderRadius: 12, background: "rgba(255,255,255,0.02)", border: "1px dashed rgba(255,255,255,0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#8B8E9C" }}>
                                                 <PlayCircle size={20} />
                                             </div>
                                             <div style={{ flex: 1 }}>
                                                 <div style={{ fontWeight: 800, fontSize: 15 }}>Próxima Clase...</div>
-                                                <div style={{ fontSize: 12, color: "#6B7280" }}>Contenido en preparación</div>
+                                                <div style={{ fontSize: 12, color: "#8B8E9C" }}>Contenido en preparación</div>
                                             </div>
-                                            <ChevronRight size={18} color="#4B5563" />
+                                            <ChevronRight size={18} color="#6B6E7B" />
                                         </div>
                                     )}
                                 </div>
                                 <button
                                     onClick={() => setActiveTab('tutorials')}
                                     className="btn-primary"
-                                    style={{ width: "100%", marginTop: 24, padding: "12px", fontSize: 13, background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.05)", color: "#9CA3AF" }}
+                                    style={{ width: "100%", marginTop: 24, padding: "12px", fontSize: 13, background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.05)", color: "#A6A8B6" }}
                                 >
                                     Ver todos los tutoriales
                                 </button>
@@ -3569,24 +3780,24 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                             <div className="glass-card" style={{ padding: 32, textAlign: "center" }}>
                                 <h2 style={{ fontSize: 20, fontWeight: 900, marginBottom: 24 }}>Tu Perfil</h2>
                                 <div style={{ marginBottom: 24, position: "relative", display: "inline-block" }}>
-                                    <div style={{ width: 140, height: 140, borderRadius: "50%", background: "rgba(255,255,255,0.02)", border: "2px solid rgba(139, 92, 246, 0.2)", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", margin: "0 auto" }}>
+                                    <div style={{ width: 140, height: 140, borderRadius: "50%", background: "rgba(255,255,255,0.02)", border: "2px solid rgba(110, 56, 247, 0.2)", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", margin: "0 auto" }}>
                                         {userPhoto ? (
                                             <img src={userPhoto} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                                         ) : (
                                             <User size={48} color="rgba(255,255,255,0.1)" />
                                         )}
                                     </div>
-                                    <label style={{ position: "absolute", bottom: 5, right: 5, background: "#8B5CF6", color: "#fff", width: 36, height: 36, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", border: "2px solid #030303", cursor: "pointer" }}>
+                                    <label style={{ position: "absolute", bottom: 5, right: 5, background: "#6E38F7", color: "#fff", width: 36, height: 36, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", border: "2px solid #0C0D11", cursor: "pointer" }}>
                                         <Plus size={18} />
                                         <input type="file" hidden accept="image/*" onChange={handlePhotoUpload} />
                                     </label>
                                 </div>
                                 <h3 style={{ fontSize: 18, fontWeight: 900, marginBottom: 4 }}>{user?.name}</h3>
-                                <p style={{ color: "#6B7280", fontSize: 12, marginBottom: 24 }}>{user?.email}</p>
+                                <p style={{ color: "#8B8E9C", fontSize: 12, marginBottom: 24 }}>{user?.email}</p>
                                 <button
                                     onClick={() => setActiveTab('settings')}
                                     className="btn-primary"
-                                    style={{ width: "100%", padding: "12px", fontSize: 13, background: "#8B5CF6" }}
+                                    style={{ width: "100%", padding: "12px", fontSize: 13, background: "#6E38F7" }}
                                 >
                                     Editar Perfil
                                 </button>
@@ -3596,26 +3807,26 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                         <div style={{ marginTop: 32 }} className="glass-card">
                             <div style={{ padding: 32, borderBottom: "1px solid rgba(255,255,255,0.05)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                                 <h2 style={{ fontSize: 20, fontWeight: 900, display: "flex", alignItems: "center", gap: 12 }}>
-                                    <Sparkles size={24} color="#8B5CF6" /> Accesos Rápidos
+                                    <Sparkles size={24} color="#A084FF" /> Accesos Rápidos
                                 </h2>
                             </div>
                             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 24, padding: 32 }}>
                                 <div className="home-tool-card" onClick={() => setActiveTab('generator')}>
-                                    <div style={{ width: 44, height: 44, borderRadius: 12, background: "rgba(139, 92, 246, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#8B5CF6" }}>
+                                    <div style={{ width: 44, height: 44, borderRadius: 12, background: "rgba(110, 56, 247, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#A084FF" }}>
                                         <Image size={24} />
                                     </div>
                                     <div>
                                         <div style={{ fontWeight: 800 }}>Generador</div>
-                                        <div style={{ fontSize: 11, color: "#6B7280" }}>Crea creativos virales</div>
+                                        <div style={{ fontSize: 11, color: "#8B8E9C" }}>Crea creativos virales</div>
                                     </div>
                                 </div>
                                 <div className="home-tool-card" onClick={() => setActiveTab('landing')}>
-                                    <div style={{ width: 44, height: 44, borderRadius: 12, background: "rgba(16, 185, 129, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#10B981" }}>
+                                    <div style={{ width: 44, height: 44, borderRadius: 12, background: "rgba(16, 185, 129, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#3DD68C" }}>
                                         <Layout size={24} />
                                     </div>
                                     <div>
                                         <div style={{ fontWeight: 800 }}>Landings</div>
-                                        <div style={{ fontSize: 11, color: "#6B7280" }}>Diséña secciones web</div>
+                                        <div style={{ fontSize: 11, color: "#8B8E9C" }}>Diséña secciones web</div>
                                     </div>
                                 </div>
                                 <div className="home-tool-card" onClick={() => setActiveTab('logo_generator')}>
@@ -3624,16 +3835,16 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                     </div>
                                     <div>
                                         <div style={{ fontWeight: 800 }}>Logotipos</div>
-                                        <div style={{ fontSize: 11, color: "#6B7280" }}>Identidad de marca</div>
+                                        <div style={{ fontSize: 11, color: "#8B8E9C" }}>Identidad de marca</div>
                                     </div>
                                 </div>
                                 <div className="home-tool-card" onClick={() => setActiveTab('wa_reviews')}>
-                                    <div style={{ width: 44, height: 44, borderRadius: 12, background: "rgba(16, 185, 129, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#10B981" }}>
+                                    <div style={{ width: 44, height: 44, borderRadius: 12, background: "rgba(16, 185, 129, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#3DD68C" }}>
                                         <MessageSquare size={24} />
                                     </div>
                                     <div>
                                         <div style={{ fontWeight: 800 }}>WhatsApp Reviews AI</div>
-                                        <div style={{ fontSize: 11, color: "#6B7280" }}>Reseñas en captura de chat</div>
+                                        <div style={{ fontSize: 11, color: "#8B8E9C" }}>Reseñas en captura de chat</div>
                                     </div>
                                 </div>
                                 <div className="home-tool-card" onClick={() => setActiveTab('review_photos')}>
@@ -3642,34 +3853,34 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                     </div>
                                     <div>
                                         <div style={{ fontWeight: 800 }}>Fotos de Reseña</div>
-                                        <div style={{ fontSize: 11, color: "#6B7280" }}>Foto + texto de reseña</div>
+                                        <div style={{ fontSize: 11, color: "#8B8E9C" }}>Foto + texto de reseña</div>
                                     </div>
                                 </div>
                                 <div className="home-tool-card" onClick={() => setActiveTab('angulos')}>
-                                    <div style={{ width: 44, height: 44, borderRadius: 12, background: "rgba(16, 185, 129, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#10B981" }}>
+                                    <div style={{ width: 44, height: 44, borderRadius: 12, background: "rgba(16, 185, 129, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#3DD68C" }}>
                                         <TrendingUp size={24} />
                                     </div>
                                     <div>
                                         <div style={{ fontWeight: 800 }}>Buscar Ángulos</div>
-                                        <div style={{ fontSize: 11, color: "#6B7280" }}>Ángulos de venta ganadores</div>
+                                        <div style={{ fontSize: 11, color: "#8B8E9C" }}>Ángulos de venta ganadores</div>
                                     </div>
                                 </div>
                                 <div className="home-tool-card" onClick={() => setActiveTab('comparador')}>
-                                    <div style={{ width: 44, height: 44, borderRadius: 12, background: "rgba(139, 92, 246, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#8B5CF6" }}>
+                                    <div style={{ width: 44, height: 44, borderRadius: 12, background: "rgba(110, 56, 247, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#A084FF" }}>
                                         <Target size={24} />
                                     </div>
                                     <div>
                                         <div style={{ fontWeight: 800 }}>Comparar Productos</div>
-                                        <div style={{ fontSize: 11, color: "#6B7280" }}>¿Cuál lanzo primero?</div>
+                                        <div style={{ fontSize: 11, color: "#8B8E9C" }}>¿Cuál lanzo primero?</div>
                                     </div>
                                 </div>
                                 <div className="home-tool-card" onClick={() => setActiveTab('paginas')}>
-                                    <div style={{ width: 44, height: 44, borderRadius: 12, background: "rgba(236, 72, 153, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#EC4899" }}>
+                                    <div style={{ width: 44, height: 44, borderRadius: 12, background: "rgba(160, 132, 255, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#A084FF" }}>
                                         <Globe size={24} />
                                     </div>
                                     <div>
                                         <div style={{ fontWeight: 800 }}>Páginas de Producto</div>
-                                        <div style={{ fontSize: 11, color: "#6B7280" }}>Página completa + export Shopify</div>
+                                        <div style={{ fontSize: 11, color: "#8B8E9C" }}>Página completa + export Shopify</div>
                                     </div>
                                 </div>
                             </div>
@@ -3682,28 +3893,28 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                 {activeTab === 'generator' && (
                     <div style={{ width: "100%" }}>
                         <div style={{ marginBottom: 24 }}>
-                            <button onClick={() => setTutorialVideoOpen('https://www.loom.com/embed/0d6c811957394d4e822ddef39cf57978')} style={{ cursor: 'pointer', border: 'none', display: 'inline-flex', alignItems: 'center', gap: 8, background: 'rgba(139, 92, 246, 0.1)', color: '#8B5CF6', padding: '8px 16px', borderRadius: 8, fontSize: 12, fontWeight: 800, textDecoration: 'none' }}>
+                            <button onClick={() => setTutorialVideoOpen('https://www.loom.com/embed/0d6c811957394d4e822ddef39cf57978')} style={{ cursor: 'pointer', border: 'none', display: 'inline-flex', alignItems: 'center', gap: 8, background: 'rgba(110, 56, 247, 0.1)', color: '#6E38F7', padding: '8px 16px', borderRadius: 8, fontSize: 12, fontWeight: 800, textDecoration: 'none' }}>
                                 <PlayCircle size={16} /> Ir a video tutorial de esta sección
                             </button>
                         </div>
                         {!activeProjectId ? (
                             <>
-                                <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 40 }}>Mis Proyectos</h1>
+                                <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 40 }}>Mis productos <span style={{ color: "#A6A8B6", fontWeight: 600, fontSize: 18 }}>· {activeBusiness?.name}</span></h1>
                                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 24 }}>
-                                    <div onClick={() => setShowProjectModal(true)} className="project-card" style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, border: "2px dashed rgba(139,92,246,0.3)" }}>
-                                        <Plus size={24} /> <span style={{ fontWeight: 800 }}>Nuevo Proyecto</span>
+                                    <div onClick={() => setShowProjectModal(true)} className="project-card" style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, border: "2px dashed rgba(110, 56, 247,0.3)" }}>
+                                        <Plus size={24} /> <span style={{ fontWeight: 800 }}>Nuevo producto</span>
                                     </div>
-                                    {projects.filter(p => !p.type || p.type === 'ecommerce').map(project => (
+                                    {bizProjects.filter(p => !p.type || p.type === 'ecommerce').map(project => (
                                         <div key={project.id} onClick={() => setActiveProjectId(project.id)} className="project-card">
                                             <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 20 }}>
                                                 <div style={{ display: "flex", gap: 4 }}>
-                                                    <div style={{ width: 32, height: 32, background: project.primaryColor || "#8B5CF6", borderRadius: 8 }} />
-                                                    <div style={{ width: 16, height: 32, background: project.secondaryColor || "#FFFFFF", borderRadius: 4 }} />
+                                                    <div style={{ width: 32, height: 32, background: activeKit?.colors.primary || project.primaryColor || "#8B5CF6", borderRadius: 8 }} />
+                                                    <div style={{ width: 16, height: 32, background: activeKit?.colors.secondary || project.secondaryColor || "#FFFFFF", borderRadius: 4 }} />
                                                 </div>
-                                                <button onClick={(e) => deleteProject(project.id, e)} style={{ background: "none", border: "none", color: "#4B5563", cursor: "pointer" }}><Trash2 size={16} /></button>
+                                                <button onClick={(e) => deleteProject(project.id, e)} style={{ background: "none", border: "none", color: "#6B6E7B", cursor: "pointer" }}><Trash2 size={16} /></button>
                                             </div>
-                                            <h3 style={{ fontSize: 18, fontWeight: 800, fontFamily: project.font }}>{project.name}</h3>
-                                            <p style={{ fontSize: 12, color: "#9CA3AF", marginTop: 4 }}>{(project.results || []).filter(r => !r.isLanding).length} creativos</p>
+                                            <h3 style={{ fontSize: 18, fontWeight: 800, fontFamily: activeKit ? `"${activeKit.headingFont}"` : project.font }}>{project.name}</h3>
+                                            <p style={{ fontSize: 12, color: "#A6A8B6", marginTop: 4 }}>{(project.results || []).filter(r => !r.isLanding).length} creativos</p>
                                         </div>
                                     ))}
                                 </div>
@@ -3712,11 +3923,11 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                             <div>
                                 <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 32 }}>
                                     <div style={{ display: "flex", gap: 24, alignItems: "center" }}>
-                                        <button onClick={() => setActiveProjectId(null)} style={{ color: "#9CA3AF", background: "none", border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: 8, fontWeight: 700 }}><ArrowLeft size={16} /> Volver</button>
-                                        <button onClick={() => updateActiveProject({ results: [], productPreview: "" })} style={{ background: "rgba(239, 68, 68, 0.1)", border: "1px solid rgba(239, 68, 68, 0.2)", color: "#EF4444", padding: "6px 16px", borderRadius: 100, fontSize: 11, fontWeight: 800, cursor: "pointer" }}>Empezar de nuevo</button>
+                                        <button onClick={() => setActiveProjectId(null)} style={{ color: "#A6A8B6", background: "none", border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: 8, fontWeight: 700 }}><ArrowLeft size={16} /> Volver</button>
+                                        <button onClick={() => updateActiveProject({ results: [], productPreview: "" })} style={{ background: "rgba(239, 68, 68, 0.1)", border: "1px solid rgba(239, 68, 68, 0.2)", color: "#FF6B70", padding: "6px 16px", borderRadius: 100, fontSize: 11, fontWeight: 800, cursor: "pointer" }}>Empezar de nuevo</button>
                                     </div>
                                     <div style={{ textAlign: "right" }}>
-                                        <div style={{ fontSize: 10, fontWeight: 700, opacity: 0.5 }}>PROYECTO ACTIVO</div>
+                                        <div style={{ fontSize: 10, fontWeight: 700, opacity: 0.5 }}>PRODUCTO ACTIVO</div>
                                         <div style={{ fontWeight: 900, fontSize: 24, fontFamily: activeProject?.font, color: activeProject?.primaryColor }}>{activeProject?.name}</div>
                                     </div>
                                 </div>
@@ -3744,7 +3955,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                             </div>
                                             <div>
                                                 <label style={{ display: "block", fontSize: 12, fontWeight: 800, color: activeProject?.primaryColor, marginBottom: 4 }}>IMAGEN DE REFERENCIA</label>
-                                                <span style={{ display: "block", fontSize: 10, color: "#9CA3AF", marginBottom: 12 }}>(Este paso es opcional y es solo si quieres que tu imagen se parezca a otra imagen que tienes de referencia dentro del ángulo y producto)</span>
+                                                <span style={{ display: "block", fontSize: 10, color: "#A6A8B6", marginBottom: 12 }}>(Este paso es opcional y es solo si quieres que tu imagen se parezca a otra imagen que tienes de referencia dentro del ángulo y producto)</span>
                                                 <div style={{ border: "2px dashed rgba(255,255,255,0.1)", borderRadius: 16, height: 160, position: "relative", marginBottom: 24, overflow: "hidden" }}>
                                                     {!activeProject?.referencePreview && (
                                                         <input type="file" onChange={handleReferenceChange} style={{ position: "absolute", inset: 0, opacity: 0, cursor: "pointer", zIndex: 10 }} />
@@ -3765,11 +3976,11 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                             <div>
                                                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 24 }}>
                                                     <div>
-                                                        <label style={{ display: "block", fontSize: 10, fontWeight: 800, color: "#9CA3AF", marginBottom: 4 }}>Precio (Opcional)</label>
+                                                        <label style={{ display: "block", fontSize: 10, fontWeight: 800, color: "#A6A8B6", marginBottom: 4 }}>Precio (Opcional)</label>
                                                         <input className="input-field" placeholder="Ej: $49.99" value={activeProject?.adPrice || ""} onChange={(e) => updateActiveProject({ adPrice: e.target.value })} style={{ padding: "8px 12px", fontSize: 11 }} />
                                                     </div>
                                                     <div>
-                                                        <label style={{ display: "block", fontSize: 10, fontWeight: 800, color: "#9CA3AF", marginBottom: 4 }}>CTA (Opcional)</label>
+                                                        <label style={{ display: "block", fontSize: 10, fontWeight: 800, color: "#A6A8B6", marginBottom: 4 }}>CTA (Opcional)</label>
                                                         <input className="input-field" placeholder="Ej: Comprar ahora" value={activeProject?.adCta || ""} onChange={(e) => updateActiveProject({ adCta: e.target.value })} style={{ padding: "8px 12px", fontSize: 11 }} />
                                                     </div>
                                                 </div>
@@ -3779,7 +3990,12 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                     {!activeProject?.logoPreview && (
                                                         <input type="file" onChange={handleLogoChange} style={{ position: "absolute", inset: 0, opacity: 0, cursor: "pointer", zIndex: 10 }} />
                                                     )}
-                                                    {activeProject?.logoPreview ? (
+                                                    {activeKit && activeProject?.logoPreview ? (
+                                                        <>
+                                                            <img src={activeProject.logoPreview} style={{ width: "100%", height: "100%", objectFit: "contain", padding: 8 }} />
+                                                            <span onClick={() => setActiveTab('brand_kit')} style={{ position: "absolute", left: 8, bottom: 6, fontSize: 9, fontWeight: 800, color: "#3DD68C", cursor: "pointer" }}>LOGO DEL KIT DE MARCA</span>
+                                                        </>
+                                                    ) : activeProject?.logoPreview ? (
                                                         <>
                                                             <img src={activeProject?.logoPreview} style={{ width: "100%", height: "100%", objectFit: "contain", padding: 8 }} />
                                                             <button
@@ -3804,7 +4020,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                         <select className="input-field" value={selectedOutputSize} onChange={(e) => setSelectedOutputSize(e.target.value)} style={{ paddingLeft: 36 }}>
                                                             {OUTPUT_SIZES.map(sz => <option key={sz.value} value={sz.value}>{sz.label}</option>)}
                                                         </select>
-                                                        <div style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", pointerEvents: "none", color: "#9CA3AF" }}>
+                                                        <div style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", pointerEvents: "none", color: "#A6A8B6" }}>
                                                             <Layout size={16} />
                                                         </div>
                                                     </div>
@@ -3815,7 +4031,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                         <select className="input-field" value={selectedOutputLanguage} onChange={(e) => setSelectedOutputLanguage(e.target.value)} style={{ paddingLeft: 36 }}>
                                                             {OUTPUT_LANGS.map(lang => <option key={lang} value={lang}>{lang}</option>)}
                                                         </select>
-                                                        <div style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", pointerEvents: "none", color: "#9CA3AF" }}>
+                                                        <div style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", pointerEvents: "none", color: "#A6A8B6" }}>
                                                             <Globe size={16} />
                                                         </div>
                                                     </div>
@@ -3846,7 +4062,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                     ))}
                                                 </div>
                                                 {batchCount > 1 && (
-                                                    <p style={{ fontSize: 11, color: "#9CA3AF", marginBottom: 12 }}>
+                                                    <p style={{ fontSize: 11, color: "#A6A8B6", marginBottom: 12 }}>
                                                         Modo lote: cada creativo combina automáticamente una plantilla visual distinta con un gancho de copy distinto (dolor, beneficio, urgencia, prueba social, curiosidad, escasez), no solo variaciones cosméticas.
                                                     </p>
                                                 )}
@@ -3923,7 +4139,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                                 {sel.estructura && (
                                                                     <div style={{ fontSize: 11, color: "#FCD34D", fontWeight: 700, marginTop: 8 }}>{sel.estructura.join(" → ")}</div>
                                                                 )}
-                                                                <div style={{ fontSize: 10, color: "#6B7280", marginTop: 8 }}>La IA usa este ejemplo como referencia del formato, con tu producto.</div>
+                                                                <div style={{ fontSize: 10, color: "#8B8E9C", marginTop: 8 }}>La IA usa este ejemplo como referencia del formato, con tu producto.</div>
                                                             </div>
                                                         </div>
                                                     );
@@ -3932,7 +4148,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                             <button className="btn-primary" style={{ width: "100%", justifyContent: "center", background: activeProject?.primaryColor }} onClick={() => handleGenerate(selectedAngle, batchCount)} disabled={isLoading}>{isLoading ? <Loader2 className="animate-spin" /> : <><Sparkles /> Generar Creativos</>}</button>
                                             {isLoading && genProgress && (
                                                 <div style={{ marginTop: 12 }}>
-                                                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "#9CA3AF", marginBottom: 6 }}>
+                                                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "#A6A8B6", marginBottom: 6 }}>
                                                         <span>Generando {genProgress.done}/{genProgress.total}{genProgress.failed > 0 ? ` · ${genProgress.failed} fallido${genProgress.failed === 1 ? "" : "s"} (reintentando)` : ""}</span>
                                                         <span>{Math.round((genProgress.done / genProgress.total) * 100)}%</span>
                                                     </div>
@@ -3995,7 +4211,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
 
 
                                                         {refiningIndex === i && (
-                                                            <div className="anim-in" style={{ marginTop: 12, padding: 12, background: "rgba(139,92,246,0.1)", borderRadius: 12, border: "1px solid rgba(139,92,246,0.2)" }}>
+                                                            <div className="anim-in" style={{ marginTop: 12, padding: 12, background: "rgba(110, 56, 247,0.1)", borderRadius: 12, border: "1px solid rgba(110, 56, 247,0.2)" }}>
                                                                 <label style={{ display: "block", fontSize: 9, fontWeight: 900, color: activeProject?.primaryColor, marginBottom: 8 }}>¿QUÉ QUIERES CAMBIAR?</label>
                                                                 <textarea
                                                                     className="input-field"
@@ -4013,7 +4229,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                                     >
                                                                         {isRefining ? <Loader2 className="animate-spin" size={14} /> : "APLICAR CAMBIOS"}
                                                                     </button>
-                                                                    <button className="btn-primary" style={{ padding: "8px 12px", fontSize: 10, background: "transparent", color: "#9CA3AF" }} onClick={() => setRefiningIndex(null)}>X</button>
+                                                                    <button className="btn-primary" style={{ padding: "8px 12px", fontSize: 10, background: "transparent", color: "#A6A8B6" }} onClick={() => setRefiningIndex(null)}>X</button>
                                                                 </div>
                                                             </div>
                                                         )}
@@ -4026,7 +4242,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                                             navigator.clipboard.writeText(res.copy || "");
                                                                             setToast({ msg: "Copy copiado al portapapeles", type: 'success' });
                                                                         }}
-                                                                        style={{ background: "none", border: "none", color: "#9CA3AF", cursor: "pointer", fontSize: 9, fontWeight: 700 }}
+                                                                        style={{ background: "none", border: "none", color: "#A6A8B6", cursor: "pointer", fontSize: 9, fontWeight: 700 }}
                                                                     >
                                                                         COPIAR
                                                                     </button>
@@ -4052,22 +4268,22 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                     <div style={{ width: "100%" }}>
                         {!activeProjectId ? (
                             <>
-                                <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 40 }}>Mis Proyectos (UGC)</h1>
+                                <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 40 }}>Mis productos (UGC) <span style={{ color: "#A6A8B6", fontWeight: 600, fontSize: 18 }}>· {activeBusiness?.name}</span></h1>
                                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 24 }}>
-                                    <div onClick={() => setShowProjectModal(true)} className="project-card" style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, border: "2px dashed rgba(139,92,246,0.3)" }}>
-                                        <Plus size={24} /> <span style={{ fontWeight: 800 }}>Nuevo Proyecto</span>
+                                    <div onClick={() => setShowProjectModal(true)} className="project-card" style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, border: "2px dashed rgba(110, 56, 247,0.3)" }}>
+                                        <Plus size={24} /> <span style={{ fontWeight: 800 }}>Nuevo producto</span>
                                     </div>
-                                    {projects.filter(p => !p.type || p.type === 'ecommerce').map(project => (
+                                    {bizProjects.filter(p => !p.type || p.type === 'ecommerce').map(project => (
                                         <div key={project.id} onClick={() => setActiveProjectId(project.id)} className="project-card">
                                             <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 20 }}>
                                                 <div style={{ display: "flex", gap: 4 }}>
-                                                    <div style={{ width: 32, height: 32, background: project.primaryColor || "#8B5CF6", borderRadius: 8 }} />
-                                                    <div style={{ width: 16, height: 32, background: project.secondaryColor || "#FFFFFF", borderRadius: 4 }} />
+                                                    <div style={{ width: 32, height: 32, background: activeKit?.colors.primary || project.primaryColor || "#8B5CF6", borderRadius: 8 }} />
+                                                    <div style={{ width: 16, height: 32, background: activeKit?.colors.secondary || project.secondaryColor || "#FFFFFF", borderRadius: 4 }} />
                                                 </div>
-                                                <button onClick={(e) => deleteProject(project.id, e)} style={{ background: "none", border: "none", color: "#4B5563", cursor: "pointer" }}><Trash2 size={16} /></button>
+                                                <button onClick={(e) => deleteProject(project.id, e)} style={{ background: "none", border: "none", color: "#6B6E7B", cursor: "pointer" }}><Trash2 size={16} /></button>
                                             </div>
-                                            <h3 style={{ fontSize: 18, fontWeight: 800, fontFamily: project.font }}>{project.name}</h3>
-                                            <p style={{ fontSize: 12, color: "#9CA3AF", marginTop: 4 }}>{(project.results || []).filter(r => !r.isLanding).length} creativos</p>
+                                            <h3 style={{ fontSize: 18, fontWeight: 800, fontFamily: activeKit ? `"${activeKit.headingFont}"` : project.font }}>{project.name}</h3>
+                                            <p style={{ fontSize: 12, color: "#A6A8B6", marginTop: 4 }}>{(project.results || []).filter(r => !r.isLanding).length} creativos</p>
                                         </div>
                                     ))}
                                 </div>
@@ -4076,20 +4292,20 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                             <div className="anim-in">
                                 <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 32 }}>
                                     <div style={{ display: "flex", gap: 24, alignItems: "center" }}>
-                                        <button onClick={() => setActiveProjectId(null)} style={{ color: "#9CA3AF", background: "none", border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: 8, fontWeight: 700 }}><ArrowLeft size={16} /> Volver</button>
-                                        <button onClick={() => { setUgcProductImage(null); setUgcResults([]); }} style={{ background: "rgba(239, 68, 68, 0.1)", border: "1px solid rgba(239, 68, 68, 0.2)", color: "#EF4444", padding: "6px 16px", borderRadius: 100, fontSize: 11, fontWeight: 800, cursor: "pointer" }}>Empezar de nuevo</button>
+                                        <button onClick={() => setActiveProjectId(null)} style={{ color: "#A6A8B6", background: "none", border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: 8, fontWeight: 700 }}><ArrowLeft size={16} /> Volver</button>
+                                        <button onClick={() => { setUgcProductImage(null); setUgcResults([]); }} style={{ background: "rgba(239, 68, 68, 0.1)", border: "1px solid rgba(239, 68, 68, 0.2)", color: "#FF6B70", padding: "6px 16px", borderRadius: 100, fontSize: 11, fontWeight: 800, cursor: "pointer" }}>Empezar de nuevo</button>
                                     </div>
                                     <div style={{ textAlign: "right" }}>
-                                        <div style={{ fontSize: 10, fontWeight: 700, opacity: 0.5 }}>PROYECTO ACTIVO UGC</div>
+                                        <div style={{ fontSize: 10, fontWeight: 700, opacity: 0.5 }}>PRODUCTO ACTIVO UGC</div>
                                         <div style={{ fontWeight: 900, fontSize: 24, fontFamily: activeProject?.font, color: activeProject?.primaryColor }}>{activeProject?.name}</div>
                                     </div>
                                 </div>
 
                                 <div style={{ marginBottom: 32 }}>
                                     <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 8, display: "flex", alignItems: "center", gap: 12 }}>
-                                        <Sparkles size={28} color="#8B5CF6" /> UGC Image Generator
+                                        <Sparkles size={28} color="#A084FF" /> UGC Image Generator
                                     </h1>
-                                    <p style={{ color: "#9CA3AF" }}>Crea una escena que parece una foto real tomada por un cliente o creador de contenido, optimizada para anuncios.</p>
+                                    <p style={{ color: "#A6A8B6" }}>Crea una escena que parece una foto real tomada por un cliente o creador de contenido, optimizada para anuncios.</p>
                                 </div>
 
                                 {/* Main Grid: Left Controls (400px), Right Results (1fr) */}
@@ -4098,14 +4314,14 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                     {/* Left Panel: Vertical Controls */}
                                     <div className="glass-card" style={{ padding: 32, height: "fit-content" }}>
                                         <h2 style={{ fontSize: 18, fontWeight: 800, marginBottom: 24, borderBottom: "1px solid rgba(255,255,255,0.07)", paddingBottom: 16, display: "flex", alignItems: "center", gap: 8 }}>
-                                            <Camera size={18} color="#8B5CF6" /> Estudio Creativo
+                                            <Camera size={18} color="#A084FF" /> Estudio Creativo
                                         </h2>
 
                                         <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
                                             
                                             {/* Product Upload */}
                                             <div>
-                                                <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#8B5CF6", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 12 }}>
+                                                <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#A084FF", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 12 }}>
                                                     📸 1. Sube tu producto
                                                 </label>
                                                 <div style={{ border: "2px dashed rgba(255,255,255,0.1)", borderRadius: 24, height: 200, position: "relative", overflow: "hidden", background: "rgba(255,255,255,0.01)" }}>
@@ -4148,7 +4364,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
 
                                             {/* Product Name */}
                                             <div>
-                                                <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#8B5CF6", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 8 }}>
+                                                <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#A084FF", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 8 }}>
                                                     Nombre del Producto
                                                 </label>
                                                 <input
@@ -4161,7 +4377,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
 
                                             {/* Auto-fill Template */}
                                             <div>
-                                                <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#8B5CF6", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 8 }}>
+                                                <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#A084FF", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 8 }}>
                                                     ⭐ Plantillas Listas para Anuncios
                                                 </label>
                                                 <select
@@ -4186,44 +4402,44 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
 
                                                 <UgcSection title="Modelo" isOpen={ugcOpenSections.modelo} onToggle={() => setUgcOpenSections(prev => ({ ...prev, modelo: !prev.modelo }))}>
                                                     <div>
-                                                        <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#9CA3AF", textTransform: "uppercase", marginBottom: 8 }}>¿Quién aparece?</label>
+                                                        <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#A6A8B6", textTransform: "uppercase", marginBottom: 8 }}>¿Quién aparece?</label>
                                                         <select value={ugcWho} onChange={(e) => setUgcWho(e.target.value)} className="input-field">
                                                             {UGC_WHO_OPTIONS.map(v => <option key={v} value={v}>{v}</option>)}
                                                         </select>
                                                     </div>
                                                     <div>
-                                                        <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#9CA3AF", textTransform: "uppercase", marginBottom: 8 }}>Edad</label>
+                                                        <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#A6A8B6", textTransform: "uppercase", marginBottom: 8 }}>Edad</label>
                                                         <select value={ugcAge} onChange={(e) => setUgcAge(e.target.value)} className="input-field">
                                                             {["18-24", "25-34", "35-44", "45-60"].map(v => <option key={v} value={v}>{v} años</option>)}
                                                         </select>
                                                     </div>
                                                     <div>
-                                                        <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#9CA3AF", textTransform: "uppercase", marginBottom: 8 }}>Etnia</label>
+                                                        <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#A6A8B6", textTransform: "uppercase", marginBottom: 8 }}>Etnia</label>
                                                         <select value={ugcEthnicity} onChange={(e) => setUgcEthnicity(e.target.value)} className="input-field">
                                                             {UGC_ETHNICITIES.map(v => <option key={v} value={v}>{v}</option>)}
                                                         </select>
                                                     </div>
                                                     <div>
-                                                        <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#9CA3AF", textTransform: "uppercase", marginBottom: 8 }}>País / Mercado</label>
+                                                        <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#A6A8B6", textTransform: "uppercase", marginBottom: 8 }}>País / Mercado</label>
                                                         <select value={ugcCountry} onChange={(e) => setUgcCountry(e.target.value)} className="input-field">
                                                             {UGC_COUNTRIES.map(v => <option key={v} value={v}>{v}</option>)}
                                                         </select>
                                                     </div>
                                                     <div>
-                                                        <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#9CA3AF", textTransform: "uppercase", marginBottom: 8 }}>Tipo de cuerpo</label>
+                                                        <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#A6A8B6", textTransform: "uppercase", marginBottom: 8 }}>Tipo de cuerpo</label>
                                                         <select value={ugcBodyType} onChange={(e) => setUgcBodyType(e.target.value)} className="input-field">
                                                             {UGC_BODY_TYPES.map(v => <option key={v} value={v}>{v}</option>)}
                                                         </select>
                                                     </div>
                                                     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
                                                         <div>
-                                                            <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#9CA3AF", textTransform: "uppercase", marginBottom: 8 }}>Color de cabello</label>
+                                                            <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#A6A8B6", textTransform: "uppercase", marginBottom: 8 }}>Color de cabello</label>
                                                             <select value={ugcHairColor} onChange={(e) => setUgcHairColor(e.target.value)} className="input-field">
                                                                 {UGC_HAIR_COLORS.map(v => <option key={v} value={v}>{v}</option>)}
                                                             </select>
                                                         </div>
                                                         <div>
-                                                            <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#9CA3AF", textTransform: "uppercase", marginBottom: 8 }}>Estilo de cabello</label>
+                                                            <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#A6A8B6", textTransform: "uppercase", marginBottom: 8 }}>Estilo de cabello</label>
                                                             <select value={ugcHairStyle} onChange={(e) => setUgcHairStyle(e.target.value)} className="input-field">
                                                                 {UGC_HAIR_STYLES.map(v => <option key={v} value={v}>{v}</option>)}
                                                             </select>
@@ -4233,19 +4449,19 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
 
                                                 <UgcSection title="Escena" isOpen={ugcOpenSections.escena} onToggle={() => setUgcOpenSections(prev => ({ ...prev, escena: !prev.escena }))}>
                                                     <div>
-                                                        <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#9CA3AF", textTransform: "uppercase", marginBottom: 8 }}>Escenario</label>
+                                                        <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#A6A8B6", textTransform: "uppercase", marginBottom: 8 }}>Escenario</label>
                                                         <select value={ugcScenario} onChange={(e) => setUgcScenario(e.target.value)} className="input-field">
                                                             {["Baño", "Cocina", "Gimnasio", "Playa", "Oficina", "Casa", "Auto", "Cafetería"].map(v => <option key={v} value={v}>{v}</option>)}
                                                         </select>
                                                     </div>
                                                     <div>
-                                                        <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#9CA3AF", textTransform: "uppercase", marginBottom: 8 }}>Hora del día</label>
+                                                        <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#A6A8B6", textTransform: "uppercase", marginBottom: 8 }}>Hora del día</label>
                                                         <select value={ugcTimeOfDay} onChange={(e) => setUgcTimeOfDay(e.target.value)} className="input-field">
                                                             {UGC_TIME_OF_DAY.map(v => <option key={v} value={v}>{v}</option>)}
                                                         </select>
                                                     </div>
                                                     <div>
-                                                        <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#9CA3AF", textTransform: "uppercase", marginBottom: 8 }}>Vestuario</label>
+                                                        <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#A6A8B6", textTransform: "uppercase", marginBottom: 8 }}>Vestuario</label>
                                                         <select value={ugcOutfit} onChange={(e) => setUgcOutfit(e.target.value)} className="input-field">
                                                             {UGC_OUTFITS.map(v => <option key={v} value={v}>{v}</option>)}
                                                         </select>
@@ -4254,49 +4470,49 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
 
                                                 <UgcSection title="Fotografía" isOpen={ugcOpenSections.fotografia} onToggle={() => setUgcOpenSections(prev => ({ ...prev, fotografia: !prev.fotografia }))}>
                                                     <div>
-                                                        <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#9CA3AF", textTransform: "uppercase", marginBottom: 8 }}>Tipo de foto</label>
+                                                        <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#A6A8B6", textTransform: "uppercase", marginBottom: 8 }}>Tipo de foto</label>
                                                         <select value={ugcPhotoType} onChange={(e) => setUgcPhotoType(e.target.value)} className="input-field">
                                                             {["Selfie", "Espejo", "Lifestyle", "Producto en mano", "Unboxing", "Antes y después", "Review", "Foto espontánea"].map(v => <option key={v} value={v}>{v}</option>)}
                                                         </select>
                                                     </div>
                                                     <div>
-                                                        <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#9CA3AF", textTransform: "uppercase", marginBottom: 8 }}>Encuadre / Ángulo</label>
+                                                        <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#A6A8B6", textTransform: "uppercase", marginBottom: 8 }}>Encuadre / Ángulo</label>
                                                         <select value={ugcCameraAngle} onChange={(e) => setUgcCameraAngle(e.target.value)} className="input-field">
                                                             {UGC_CAMERA_ANGLES.map(v => <option key={v} value={v}>{v}</option>)}
                                                         </select>
                                                     </div>
                                                     <div>
-                                                        <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#9CA3AF", textTransform: "uppercase", marginBottom: 8 }}>Estilo</label>
+                                                        <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#A6A8B6", textTransform: "uppercase", marginBottom: 8 }}>Estilo</label>
                                                         <select value={ugcStyle} onChange={(e) => setUgcStyle(e.target.value)} className="input-field">
                                                             {["iPhone", "Profesional", "TikTok", "Instagram", "Pinterest"].map(v => <option key={v} value={v}>{v}</option>)}
                                                         </select>
                                                     </div>
                                                     <div>
-                                                        <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#9CA3AF", textTransform: "uppercase", marginBottom: 8 }}>Iluminación</label>
+                                                        <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#A6A8B6", textTransform: "uppercase", marginBottom: 8 }}>Iluminación</label>
                                                         <select value={ugcLighting} onChange={(e) => setUgcLighting(e.target.value)} className="input-field">
                                                             {UGC_LIGHTING.map(v => <option key={v} value={v}>{v}</option>)}
                                                         </select>
                                                     </div>
                                                     <div>
-                                                        <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#9CA3AF", textTransform: "uppercase", marginBottom: 8 }}>Filtro / Grano</label>
+                                                        <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#A6A8B6", textTransform: "uppercase", marginBottom: 8 }}>Filtro / Grano</label>
                                                         <select value={ugcFilter} onChange={(e) => setUgcFilter(e.target.value)} className="input-field">
                                                             {UGC_FILTERS.map(v => <option key={v} value={v}>{v}</option>)}
                                                         </select>
                                                     </div>
                                                     <div>
-                                                        <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#9CA3AF", textTransform: "uppercase", marginBottom: 8 }}>Expresión</label>
+                                                        <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#A6A8B6", textTransform: "uppercase", marginBottom: 8 }}>Expresión</label>
                                                         <select value={ugcExpression} onChange={(e) => setUgcExpression(e.target.value)} className="input-field">
                                                             {["Feliz", "Sorprendido", "Relajado", "Emocionado"].map(v => <option key={v} value={v}>{v}</option>)}
                                                         </select>
                                                     </div>
                                                     <div>
-                                                        <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#9CA3AF", textTransform: "uppercase", marginBottom: 8 }}>Nivel de realismo</label>
+                                                        <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#A6A8B6", textTransform: "uppercase", marginBottom: 8 }}>Nivel de realismo</label>
                                                         <select value={ugcRealism} onChange={(e) => setUgcRealism(e.target.value)} className="input-field">
                                                             {UGC_REALISM_LEVELS.map(r => <option key={r.id} value={r.id}>{r.label}</option>)}
                                                         </select>
                                                     </div>
                                                     <div>
-                                                        <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#9CA3AF", textTransform: "uppercase", marginBottom: 8 }}>Tamaño de Salida</label>
+                                                        <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#A6A8B6", textTransform: "uppercase", marginBottom: 8 }}>Tamaño de Salida</label>
                                                         <select value={ugcOutputSize} onChange={(e) => setUgcOutputSize(e.target.value)} className="input-field">
                                                             {OUTPUT_SIZES.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
                                                         </select>
@@ -4305,7 +4521,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
 
                                                 <UgcSection title="Extra" isOpen={ugcOpenSections.extra} onToggle={() => setUgcOpenSections(prev => ({ ...prev, extra: !prev.extra }))}>
                                                     <div>
-                                                        <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#9CA3AF", textTransform: "uppercase", marginBottom: 8 }}>Instrucciones adicionales</label>
+                                                        <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#A6A8B6", textTransform: "uppercase", marginBottom: 8 }}>Instrucciones adicionales</label>
                                                         <textarea
                                                             className="input-field"
                                                             placeholder="Ej: que use gafas de sol, que el fondo tenga plantas, que sostenga el producto con las dos manos..."
@@ -4327,7 +4543,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                     width: "100%",
                                                     padding: "16px 24px",
                                                     borderRadius: 12,
-                                                    background: "linear-gradient(90deg, #8B5CF6, #EC4899)",
+                                                    background: "#6E38F7",
                                                     border: "none",
                                                     color: "#fff",
                                                     fontSize: 15,
@@ -4337,7 +4553,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                     alignItems: "center",
                                                     justifyContent: "center",
                                                     gap: 8,
-                                                    boxShadow: "0 4px 20px rgba(139, 92, 246, 0.25)"
+                                                    boxShadow: "0 4px 20px rgba(110, 56, 247, 0.25)"
                                                 }}
                                             >
                                                 {ugcGenerating ? <Loader2 className="animate-spin" size={18} /> : <><Sparkles size={16} /> Generar Escena UGC</>}
@@ -4354,7 +4570,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                 <button
                                                     onClick={() => downloadAsZip(ugcResults.map((r, idx) => ({ image: r.image, name: `ugc_${idx}` })), "clickads_ugc")}
                                                     className="btn-primary"
-                                                    style={{ padding: "8px 16px", fontSize: 11, background: "rgba(255,255,255,0.05)", border: "1px solid #8B5CF6", color: "#8B5CF6" }}
+                                                    style={{ padding: "8px 16px", fontSize: 11, background: "rgba(255,255,255,0.05)", border: "1px solid #6E38F7", color: "#A084FF" }}
                                                 >
                                                     <Layers size={14} /> Descargar Todos (.ZIP)
                                                 </button>
@@ -4365,10 +4581,10 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                         <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 24 }}>
                                             
                                             {ugcGenerating && (
-                                                <div className="glass-card" style={{ padding: 40, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, minHeight: 320, gridColumn: "1 / -1", border: "1px dashed rgba(139, 92, 246, 0.4)" }}>
-                                                    <Loader2 className="animate-spin" size={40} style={{ color: "#8B5CF6" }} />
-                                                    <span style={{ fontSize: 14, color: "#A78BFA", fontWeight: 700, letterSpacing: "0.05em", textAlign: "center" }}>GENERANDO FOTO REALISTA UGC CON GEMINI IA...</span>
-                                                    <span style={{ fontSize: 11, color: "#6B7280" }}>Por favor espera de 5 a 10 segundos.</span>
+                                                <div className="glass-card" style={{ padding: 40, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, minHeight: 320, gridColumn: "1 / -1", border: "1px dashed rgba(110, 56, 247, 0.4)" }}>
+                                                    <Loader2 className="animate-spin" size={40} style={{ color: "#A084FF" }} />
+                                                    <span style={{ fontSize: 14, color: "#A084FF", fontWeight: 700, letterSpacing: "0.05em", textAlign: "center" }}>GENERANDO FOTO REALISTA UGC CON GEMINI IA...</span>
+                                                    <span style={{ fontSize: 11, color: "#8B8E9C" }}>Por favor espera de 5 a 10 segundos.</span>
                                                 </div>
                                             )}
 
@@ -4376,7 +4592,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                 <div key={i} className="glass-card" style={{ padding: 16, position: "relative", display: "flex", flexDirection: "column" }}>
                                                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
                                                         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                                                            <div style={{ fontSize: 11, fontWeight: 900, color: "#8B5CF6", textTransform: "uppercase" }}>{res.title}</div>
+                                                            <div style={{ fontSize: 11, fontWeight: 900, color: "#A084FF", textTransform: "uppercase" }}>{res.title}</div>
                                                             <button 
                                                                 className="btn-primary" 
                                                                 style={{ padding: "4px 8px", fontSize: 9, background: "rgba(255,255,255,0.05)", color: "#fff", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 6 }} 
@@ -4386,18 +4602,18 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                             </button>
                                                         </div>
                                                         <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-                                                            <button onClick={() => downloadSingleImage(res.image, `${res.title}.jpg`)} style={{ background: "none", border: "none", color: "#8B5CF6", cursor: "pointer" }}><Download size={16} /></button>
-                                                            <button onClick={() => saveToLibrary(res.image, res.title, res.desc)} style={{ background: "none", border: "none", color: "#8B5CF6", cursor: "pointer" }}>
-                                                                <Bookmark size={16} fill={library.some(a => a.image === res.image) ? "#8B5CF6" : "none"} />
+                                                            <button onClick={() => downloadSingleImage(res.image, `${res.title}.jpg`)} style={{ background: "none", border: "none", color: "#A084FF", cursor: "pointer" }}><Download size={16} /></button>
+                                                            <button onClick={() => saveToLibrary(res.image, res.title, res.desc)} style={{ background: "none", border: "none", color: "#A084FF", cursor: "pointer" }}>
+                                                                <Bookmark size={16} fill={library.some(a => a.image === res.image) ? "#6E38F7" : "none"} />
                                                             </button>
-                                                            <button onClick={() => setZoomedImage(res.image)} style={{ background: "none", border: "none", color: "#8B5CF6", cursor: "pointer" }}>
+                                                            <button onClick={() => setZoomedImage(res.image)} style={{ background: "none", border: "none", color: "#A084FF", cursor: "pointer" }}>
                                                                 <Search size={16} />
                                                             </button>
                                                         </div>
                                                     </div>
                                                     
                                                     <div
-                                                        style={{ position: "relative", cursor: "zoom-in", overflow: "hidden", borderRadius: 16, aspectRatio: "1/1", background: "#0d0d14", marginBottom: 12 }}
+                                                        style={{ position: "relative", cursor: "zoom-in", overflow: "hidden", borderRadius: 16, aspectRatio: "1/1", background: "#101216", marginBottom: 12 }}
                                                         onClick={() => setZoomedImage(res.image)}
                                                         className="image-zoom-container"
                                                     >
@@ -4405,8 +4621,8 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                     </div>
 
                                                     {refiningUgcIndex === i && (
-                                                        <div className="anim-in" style={{ padding: 12, background: "rgba(139,92,246,0.1)", borderRadius: 12, border: "1px solid rgba(139,92,246,0.2)", marginBottom: 12 }}>
-                                                            <label style={{ display: "block", fontSize: 9, fontWeight: 900, color: "#8B5CF6", marginBottom: 8 }}>¿QUÉ QUIERES CAMBIAR EN ESTA FOTO?</label>
+                                                        <div className="anim-in" style={{ padding: 12, background: "rgba(110, 56, 247,0.1)", borderRadius: 12, border: "1px solid rgba(110, 56, 247,0.2)", marginBottom: 12 }}>
+                                                            <label style={{ display: "block", fontSize: 9, fontWeight: 900, color: "#A084FF", marginBottom: 8 }}>¿QUÉ QUIERES CAMBIAR EN ESTA FOTO?</label>
                                                             <textarea
                                                                 className="input-field"
                                                                 placeholder="Ej: Cambia el fondo a una cocina, haz que sonría más..."
@@ -4423,12 +4639,12 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                                 >
                                                                     {isRefiningUgc ? <Loader2 className="animate-spin" size={14} /> : "APLICAR CAMBIOS"}
                                                                 </button>
-                                                                <button className="btn-primary" style={{ padding: "8px 12px", fontSize: 10, background: "transparent", color: "#9CA3AF" }} onClick={() => setRefiningUgcIndex(null)}>X</button>
+                                                                <button className="btn-primary" style={{ padding: "8px 12px", fontSize: 10, background: "transparent", color: "#A6A8B6" }} onClick={() => setRefiningUgcIndex(null)}>X</button>
                                                             </div>
                                                         </div>
                                                     )}
 
-                                                    <div style={{ padding: 12, background: "rgba(255,255,255,0.02)", borderRadius: 12, fontSize: 12, color: "#9CA3AF", lineHeight: 1.4, marginTop: "auto" }}>
+                                                    <div style={{ padding: 12, background: "rgba(255,255,255,0.02)", borderRadius: 12, fontSize: 12, color: "#A6A8B6", lineHeight: 1.4, marginTop: "auto" }}>
                                                         {res.desc}
                                                     </div>
                                                 </div>
@@ -4436,9 +4652,9 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
 
                                             {ugcResults.length === 0 && !ugcGenerating && (
                                                 <div style={{ gridColumn: "1 / -1", textAlign: "center", padding: "80px 20px" }}>
-                                                    <Sparkles size={40} style={{ color: "#8B5CF6", opacity: 0.25, marginBottom: 16, margin: "0 auto" }} />
+                                                    <Sparkles size={40} style={{ color: "#A084FF", opacity: 0.25, marginBottom: 16, margin: "0 auto" }} />
                                                     <h3 style={{ fontSize: 16, fontWeight: 700, color: "#E5E7EB", marginBottom: 8 }}>No hay imágenes UGC generadas aún</h3>
-                                                    <p style={{ color: "#6B7280", fontSize: 13, maxWidth: 420, margin: "0 auto" }}>Sube la foto de tu producto en el panel izquierdo y haz clic en "Generar Escena UGC" para crear escenas hiperrealistas.</p>
+                                                    <p style={{ color: "#8B8E9C", fontSize: 13, maxWidth: 420, margin: "0 auto" }}>Sube la foto de tu producto en el panel izquierdo y haz clic en "Generar Escena UGC" para crear escenas hiperrealistas.</p>
                                                 </div>
                                             )}
 
@@ -4447,10 +4663,10 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
 
                                         {/* Advantage info panel */}
                                         <div className="glass-card" style={{ padding: 24, textAlign: "left", marginTop: 32 }}>
-                                            <h4 style={{ fontSize: 15, fontWeight: 800, color: "#A78BFA", marginBottom: 8, display: "flex", alignItems: "center", gap: 8 }}>
+                                            <h4 style={{ fontSize: 15, fontWeight: 800, color: "#A084FF", marginBottom: 8, display: "flex", alignItems: "center", gap: 8 }}>
                                                 <span>💡</span> Beneficios Clave
                                             </h4>
-                                            <p style={{ fontSize: 13, color: "#9CA3AF", lineHeight: 1.5, margin: 0 }}>
+                                            <p style={{ fontSize: 13, color: "#A6A8B6", lineHeight: 1.5, margin: 0 }}>
                                                 Con un solo clic obtienes múltiples variaciones de fotos orgánicas (ej. aplicándose el producto, selfie con el frasco, sobre el lavamanos, antes y después). La ventaja es que no necesitas contratar modelos ni fotógrafos para probar distintos conceptos creativos.
                                             </p>
                                         </div>
@@ -4466,22 +4682,22 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                     <div style={{ width: "100%" }}>
                         {!activeProjectId ? (
                             <>
-                                <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 40 }}>Mis Proyectos (Reseñas)</h1>
+                                <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 40 }}>Mis productos (Reseñas) <span style={{ color: "#A6A8B6", fontWeight: 600, fontSize: 18 }}>· {activeBusiness?.name}</span></h1>
                                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 24 }}>
                                     <div onClick={() => setShowProjectModal(true)} className="project-card" style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, border: "2px dashed rgba(245,158,11,0.3)" }}>
-                                        <Plus size={24} /> <span style={{ fontWeight: 800 }}>Nuevo Proyecto</span>
+                                        <Plus size={24} /> <span style={{ fontWeight: 800 }}>Nuevo producto</span>
                                     </div>
-                                    {projects.filter(p => !p.type || p.type === 'ecommerce').map(project => (
+                                    {bizProjects.filter(p => !p.type || p.type === 'ecommerce').map(project => (
                                         <div key={project.id} onClick={() => setActiveProjectId(project.id)} className="project-card">
                                             <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 20 }}>
                                                 <div style={{ display: "flex", gap: 4 }}>
-                                                    <div style={{ width: 32, height: 32, background: project.primaryColor || "#8B5CF6", borderRadius: 8 }} />
-                                                    <div style={{ width: 16, height: 32, background: project.secondaryColor || "#FFFFFF", borderRadius: 4 }} />
+                                                    <div style={{ width: 32, height: 32, background: activeKit?.colors.primary || project.primaryColor || "#8B5CF6", borderRadius: 8 }} />
+                                                    <div style={{ width: 16, height: 32, background: activeKit?.colors.secondary || project.secondaryColor || "#FFFFFF", borderRadius: 4 }} />
                                                 </div>
-                                                <button onClick={(e) => deleteProject(project.id, e)} style={{ background: "none", border: "none", color: "#4B5563", cursor: "pointer" }}><Trash2 size={16} /></button>
+                                                <button onClick={(e) => deleteProject(project.id, e)} style={{ background: "none", border: "none", color: "#6B6E7B", cursor: "pointer" }}><Trash2 size={16} /></button>
                                             </div>
-                                            <h3 style={{ fontSize: 18, fontWeight: 800, fontFamily: project.font }}>{project.name}</h3>
-                                            <p style={{ fontSize: 12, color: "#9CA3AF", marginTop: 4 }}>{(project.results || []).filter(r => !r.isLanding).length} creativos</p>
+                                            <h3 style={{ fontSize: 18, fontWeight: 800, fontFamily: activeKit ? `"${activeKit.headingFont}"` : project.font }}>{project.name}</h3>
+                                            <p style={{ fontSize: 12, color: "#A6A8B6", marginTop: 4 }}>{(project.results || []).filter(r => !r.isLanding).length} creativos</p>
                                         </div>
                                     ))}
                                 </div>
@@ -4490,11 +4706,11 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                             <div className="anim-in">
                                 <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 32 }}>
                                     <div style={{ display: "flex", gap: 24, alignItems: "center" }}>
-                                        <button onClick={() => setActiveProjectId(null)} style={{ color: "#9CA3AF", background: "none", border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: 8, fontWeight: 700 }}><ArrowLeft size={16} /> Volver</button>
-                                        <button onClick={() => { setReviewPhotoProductImage(null); setReviewPhotoResults([]); }} style={{ background: "rgba(239, 68, 68, 0.1)", border: "1px solid rgba(239, 68, 68, 0.2)", color: "#EF4444", padding: "6px 16px", borderRadius: 100, fontSize: 11, fontWeight: 800, cursor: "pointer" }}>Empezar de nuevo</button>
+                                        <button onClick={() => setActiveProjectId(null)} style={{ color: "#A6A8B6", background: "none", border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: 8, fontWeight: 700 }}><ArrowLeft size={16} /> Volver</button>
+                                        <button onClick={() => { setReviewPhotoProductImage(null); setReviewPhotoResults([]); }} style={{ background: "rgba(239, 68, 68, 0.1)", border: "1px solid rgba(239, 68, 68, 0.2)", color: "#FF6B70", padding: "6px 16px", borderRadius: 100, fontSize: 11, fontWeight: 800, cursor: "pointer" }}>Empezar de nuevo</button>
                                     </div>
                                     <div style={{ textAlign: "right" }}>
-                                        <div style={{ fontSize: 10, fontWeight: 700, opacity: 0.5 }}>PROYECTO ACTIVO</div>
+                                        <div style={{ fontSize: 10, fontWeight: 700, opacity: 0.5 }}>PRODUCTO ACTIVO</div>
                                         <div style={{ fontWeight: 900, fontSize: 24, fontFamily: activeProject?.font, color: activeProject?.primaryColor }}>{activeProject?.name}</div>
                                     </div>
                                 </div>
@@ -4503,7 +4719,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                     <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 8, display: "flex", alignItems: "center", gap: 12 }}>
                                         <Award size={28} color="#F59E0B" /> Fotos de Reseña
                                     </h1>
-                                    <p style={{ color: "#9CA3AF" }}>Genera una foto del producto en la mano del cliente (o sobre una superficie) junto con el texto de la reseña, lista para usar como prueba social.</p>
+                                    <p style={{ color: "#A6A8B6" }}>Genera una foto del producto en la mano del cliente (o sobre una superficie) junto con el texto de la reseña, lista para usar como prueba social.</p>
                                 </div>
 
                                 <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "400px 1fr", gap: 40, alignItems: "start", marginBottom: 40 }}>
@@ -4571,7 +4787,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                             <hr style={{ border: "none", borderTop: "1px solid rgba(255,255,255,0.07)" }} />
 
                                             <div>
-                                                <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#9CA3AF", textTransform: "uppercase", marginBottom: 8 }}>Composición</label>
+                                                <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#A6A8B6", textTransform: "uppercase", marginBottom: 8 }}>Composición</label>
                                                 <select value={reviewPhotoComposition} onChange={(e) => setReviewPhotoComposition(e.target.value as "En la mano" | "Sobre una superficie")} className="input-field">
                                                     <option value="En la mano">En la mano</option>
                                                     <option value="Sobre una superficie">Sobre una superficie</option>
@@ -4579,14 +4795,14 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                             </div>
 
                                             <div>
-                                                <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#9CA3AF", textTransform: "uppercase", marginBottom: 8 }}>Quién sostiene el producto</label>
+                                                <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#A6A8B6", textTransform: "uppercase", marginBottom: 8 }}>Quién sostiene el producto</label>
                                                 <select value={reviewPhotoWho} onChange={(e) => setReviewPhotoWho(e.target.value)} className="input-field">
                                                     {UGC_WHO_OPTIONS.map(v => <option key={v} value={v}>{v}</option>)}
                                                 </select>
                                             </div>
 
                                             <div>
-                                                <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#9CA3AF", textTransform: "uppercase", marginBottom: 8 }}>Etnia</label>
+                                                <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#A6A8B6", textTransform: "uppercase", marginBottom: 8 }}>Etnia</label>
                                                 <select value={reviewPhotoEthnicity} onChange={(e) => setReviewPhotoEthnicity(e.target.value)} className="input-field">
                                                     {UGC_ETHNICITIES.map(v => <option key={v} value={v}>{v}</option>)}
                                                 </select>
@@ -4600,7 +4816,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                     width: "100%",
                                                     padding: "16px 24px",
                                                     borderRadius: 12,
-                                                    background: "linear-gradient(90deg, #F59E0B, #EC4899)",
+                                                    background: "linear-gradient(90deg, #F59E0B, #A084FF)",
                                                     border: "none",
                                                     color: "#fff",
                                                     fontSize: 15,
@@ -4640,7 +4856,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                 <div className="glass-card" style={{ padding: 40, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, minHeight: 320, gridColumn: "1 / -1", border: "1px dashed rgba(245, 158, 11, 0.4)" }}>
                                                     <Loader2 className="animate-spin" size={40} style={{ color: "#F59E0B" }} />
                                                     <span style={{ fontSize: 14, color: "#FBBF24", fontWeight: 700, letterSpacing: "0.05em", textAlign: "center" }}>GENERANDO FOTO CON IA...</span>
-                                                    <span style={{ fontSize: 11, color: "#6B7280" }}>Por favor espera unos segundos.</span>
+                                                    <span style={{ fontSize: 11, color: "#8B8E9C" }}>Por favor espera unos segundos.</span>
                                                 </div>
                                             )}
 
@@ -4659,12 +4875,12 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                     </div>
 
                                                     <div
-                                                        style={{ position: "relative", cursor: "zoom-in", overflow: "hidden", borderRadius: 16, aspectRatio: "1/1", background: "#0d0d14" }}
+                                                        style={{ position: "relative", cursor: "zoom-in", overflow: "hidden", borderRadius: 16, aspectRatio: "1/1", background: "#101216" }}
                                                         onClick={() => setZoomedImage(res.image)}
                                                         className="image-zoom-container"
                                                     >
                                                         {res.image ? <img src={res.image} style={{ width: "100%", height: "100%", objectFit: "cover", transition: "transform 0.3s ease" }} className="hover-zoom" /> : (
-                                                            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%", color: "#6B7280", fontSize: 12, textAlign: "center", padding: 20 }}>La foto falló, intenta de nuevo.</div>
+                                                            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%", color: "#8B8E9C", fontSize: 12, textAlign: "center", padding: 20 }}>La foto falló, intenta de nuevo.</div>
                                                         )}
                                                     </div>
                                                 </div>
@@ -4674,7 +4890,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                 <div style={{ gridColumn: "1 / -1", textAlign: "center", padding: "80px 20px" }}>
                                                     <Award size={40} style={{ color: "#F59E0B", opacity: 0.25, marginBottom: 16, margin: "0 auto" }} />
                                                     <h3 style={{ fontSize: 16, fontWeight: 700, color: "#E5E7EB", marginBottom: 8 }}>No hay fotos generadas aún</h3>
-                                                    <p style={{ color: "#6B7280", fontSize: 13, maxWidth: 420, margin: "0 auto" }}>Sube la foto de tu producto en el panel izquierdo y haz clic en "Generar Foto de Reseña".</p>
+                                                    <p style={{ color: "#8B8E9C", fontSize: 13, maxWidth: 420, margin: "0 auto" }}>Sube la foto de tu producto en el panel izquierdo y haz clic en "Generar Foto de Reseña".</p>
                                                 </div>
                                             )}
 
@@ -4689,12 +4905,12 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                 {activeTab === 'photo_studio' && (
                     <div style={{ width: "100%" }}>
                         <div style={{ marginBottom: 24 }}>
-                            <button onClick={() => setTutorialVideoOpen('https://www.loom.com/embed/b9b611cefb724181b755d62b06dd96fe')} style={{ cursor: 'pointer', border: 'none', display: 'inline-flex', alignItems: 'center', gap: 8, background: 'rgba(139, 92, 246, 0.1)', color: '#8B5CF6', padding: '8px 16px', borderRadius: 8, fontSize: 12, fontWeight: 800, textDecoration: 'none' }}>
+                            <button onClick={() => setTutorialVideoOpen('https://www.loom.com/embed/b9b611cefb724181b755d62b06dd96fe')} style={{ cursor: 'pointer', border: 'none', display: 'inline-flex', alignItems: 'center', gap: 8, background: 'rgba(110, 56, 247, 0.1)', color: '#6E38F7', padding: '8px 16px', borderRadius: 8, fontSize: 12, fontWeight: 800, textDecoration: 'none' }}>
                                 <PlayCircle size={16} /> Ir a video tutorial de esta sección
                             </button>
                         </div>
                         <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 40 }}>Photo Studio</h1>
-                        <p style={{ color: "#9CA3AF", fontSize: 16, marginBottom: 40, lineHeight: 1.6 }}>
+                        <p style={{ color: "#A6A8B6", fontSize: 16, marginBottom: 40, lineHeight: 1.6 }}>
                             Sube una foto de tu producto tomada con el teléfono. La Inteligencia Artificial eliminará el fondo, ajustará la iluminación y generará fotos en diferentes ángulos con fondo blanco puro, listas para usar en tus e-commerce.
                         </p>
 
@@ -4702,7 +4918,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                             <div className="glass-card" style={{ padding: 40, height: "fit-content" }}>
                                 <div style={{ display: "flex", flexDirection: "column", gap: 32 }}>
                                     <div>
-                                        <label style={{ display: "block", fontSize: 12, fontWeight: 800, color: "#8B5CF6", marginBottom: 12 }}>FOTO DEL PRODUCTO (TELÉFONO)</label>
+                                        <label style={{ display: "block", fontSize: 12, fontWeight: 800, color: "#A084FF", marginBottom: 12 }}>FOTO DEL PRODUCTO (TELÉFONO)</label>
                                         <div style={{ border: "2px dashed rgba(255,255,255,0.1)", borderRadius: 24, height: 260, position: "relative", marginBottom: 24, overflow: "hidden" }}>
                                             <input type="file" onChange={(e) => {
                                                 const file = e.target.files?.[0];
@@ -4716,7 +4932,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                         </div>
                                     </div>
 
-                                    <button className="btn-primary" style={{ width: "100%", justifyContent: "center", background: "#8B5CF6" }} onClick={handleGenerateStudio} disabled={isStudioLoading}>
+                                    <button className="btn-primary" style={{ width: "100%", justifyContent: "center", background: "#6E38F7" }} onClick={handleGenerateStudio} disabled={isStudioLoading}>
                                         {isStudioLoading ? <Loader2 className="animate-spin" /> : <><Sparkles /> Generar en Alta Calidad</>}
                                     </button>
                                 </div>
@@ -4730,7 +4946,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                             <button
                                                 onClick={() => downloadAsZip(studioResults.map((r, idx) => ({ image: r.image, name: `PhotoStudio_${idx}` })), "PhotoStudio_Results")}
                                                 className="btn-primary"
-                                                style={{ padding: "8px 16px", fontSize: 11, background: "rgba(255,255,255,0.05)", border: `1px solid #8B5CF6`, color: "#8B5CF6" }}
+                                                style={{ padding: "8px 16px", fontSize: 11, background: "rgba(255,255,255,0.05)", border: `1px solid #6E38F7`, color: "#A084FF" }}
                                             >
                                                 <Layers size={14} /> Descargar Todos (.ZIP)
                                             </button>
@@ -4741,13 +4957,13 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                     {(studioResults || []).map((res, i) => (
                                         <div key={i} className="glass-card" style={{ padding: 12, position: "relative" }}>
                                             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-                                                <div style={{ fontSize: 10, fontWeight: 800, color: "#8B5CF6" }}>{res.angle}</div>
+                                                <div style={{ fontSize: 10, fontWeight: 800, color: "#A084FF" }}>{res.angle}</div>
                                                 <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-                                                    <button onClick={() => downloadSingleImage(res.image, `PhotoStudio_${i}.jpg`)} style={{ background: "none", border: "none", color: "#8B5CF6", cursor: "pointer" }}><Download size={16} /></button>
-                                                    <button onClick={() => saveToLibrary(res.image, res.angle || "Photo Studio")} style={{ background: "none", border: "none", color: "#8B5CF6", cursor: "pointer" }}>
-                                                        <Bookmark size={16} fill={library.some(a => a.image === res.image) ? "#8B5CF6" : "none"} />
+                                                    <button onClick={() => downloadSingleImage(res.image, `PhotoStudio_${i}.jpg`)} style={{ background: "none", border: "none", color: "#A084FF", cursor: "pointer" }}><Download size={16} /></button>
+                                                    <button onClick={() => saveToLibrary(res.image, res.angle || "Photo Studio")} style={{ background: "none", border: "none", color: "#A084FF", cursor: "pointer" }}>
+                                                        <Bookmark size={16} fill={library.some(a => a.image === res.image) ? "#6E38F7" : "none"} />
                                                     </button>
-                                                    <button onClick={() => setZoomedImage(res.image)} style={{ background: "none", border: "none", color: "#8B5CF6", cursor: "pointer" }}>
+                                                    <button onClick={() => setZoomedImage(res.image)} style={{ background: "none", border: "none", color: "#A084FF", cursor: "pointer" }}>
                                                         <Search size={16} />
                                                     </button>
                                                 </div>
@@ -4773,16 +4989,16 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                 {activeTab === 'research' && (
                     <div style={{ width: "100%" }} className="anim-in">
                         <div style={{ marginBottom: 24 }}>
-                            <button onClick={() => setTutorialVideoOpen('https://www.loom.com/embed/f83638978b4f4c1db4608b1930080389')} style={{ cursor: 'pointer', border: 'none', display: 'inline-flex', alignItems: 'center', gap: 8, background: 'rgba(139, 92, 246, 0.1)', color: '#8B5CF6', padding: '8px 16px', borderRadius: 8, fontSize: 12, fontWeight: 800, textDecoration: 'none' }}>
+                            <button onClick={() => setTutorialVideoOpen('https://www.loom.com/embed/f83638978b4f4c1db4608b1930080389')} style={{ cursor: 'pointer', border: 'none', display: 'inline-flex', alignItems: 'center', gap: 8, background: 'rgba(110, 56, 247, 0.1)', color: '#6E38F7', padding: '8px 16px', borderRadius: 8, fontSize: 12, fontWeight: 800, textDecoration: 'none' }}>
                                 <PlayCircle size={16} /> Ir a video tutorial de esta sección
                             </button>
                         </div>
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 32, gap: 24 }}>
                             <div style={{ flex: 1 }}>
                                 <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 8, display: "flex", alignItems: "center", gap: 12 }}>
-                                    <Search size={28} color="#8B5CF6" /> Investigación de Producto
+                                    <Search size={28} color="#A084FF" /> Investigación de Producto
                                 </h1>
-                                <p style={{ color: "#9CA3AF" }}>Analiza profundamente tu nicho, detecta dolores y crea ofertas irresistibles.</p>
+                                <p style={{ color: "#A6A8B6" }}>Analiza profundamente tu nicho, detecta dolores y crea ofertas irresistibles.</p>
                             </div>
                         </div>
 
@@ -4790,11 +5006,11 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                             <div className="glass-card" style={{ padding: 40 }}>
                                 <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
                                     <div>
-                                        <label style={{ display: "block", fontSize: 11, fontWeight: 900, color: "#8B5CF6", marginBottom: 12, textTransform: "uppercase" }}>Nombre del Producto</label>
+                                        <label style={{ display: "block", fontSize: 11, fontWeight: 900, color: "#A084FF", marginBottom: 12, textTransform: "uppercase" }}>Nombre del Producto</label>
                                         <input className="input-field" placeholder="Ej: Melatonina en Gomitas, Curso de Ads..." value={researchName} onChange={(e) => setResearchName(e.target.value)} />
                                     </div>
                                     <div>
-                                        <label style={{ display: "block", fontSize: 11, fontWeight: 900, color: "#8B5CF6", marginBottom: 12, textTransform: "uppercase" }}>Breve Descripción (Opcional)</label>
+                                        <label style={{ display: "block", fontSize: 11, fontWeight: 900, color: "#A084FF", marginBottom: 12, textTransform: "uppercase" }}>Breve Descripción (Opcional)</label>
                                         <textarea className="input-field" placeholder="Ej: Es un suplemento natural para dormir mejor sin efectos secundarios..." style={{ height: 120 }} value={researchDescription} onChange={(e) => setResearchDescription(e.target.value)} />
                                     </div>
                                     <button
@@ -4815,9 +5031,9 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                         <div key={item.id} onClick={() => { setResearchResults(item.results); setResearchName(item.name); setResearchDescription(item.description); }} className="home-proj-row" style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.05)" }}>
                                             <div style={{ flex: 1 }}>
                                                 <div style={{ fontWeight: 800 }}>{item.name}</div>
-                                                <div style={{ fontSize: 11, color: "#4B5563" }}>{item.date}</div>
+                                                <div style={{ fontSize: 11, color: "#6B6E7B" }}>{item.date}</div>
                                             </div>
-                                            <ChevronRight size={18} color="#4B5563" />
+                                            <ChevronRight size={18} color="#6B6E7B" />
                                         </div>
                                     )) : (
                                         <div style={{ textAlign: "center", opacity: 0.3, marginTop: 60 }}>
@@ -4830,10 +5046,10 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                         </div>
 
                         {researchResults && (
-                            <div className="glass-card anim-in" style={{ padding: 40, marginTop: 40, border: "2px solid #8B5CF6" }}>
+                            <div className="glass-card anim-in" style={{ padding: 40, marginTop: 40, border: "2px solid #6E38F7" }}>
                                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 32 }}>
                                     <h2 style={{ fontSize: 24, fontWeight: 900 }}>Biblia de Investigación</h2>
-                                    <button onClick={() => window.print()} className="btn-primary" style={{ padding: "8px 20px", fontSize: 12, background: "rgba(255,255,255,0.05)", border: "1px solid #8B5CF6", color: "#8B5CF6" }}>
+                                    <button onClick={() => window.print()} className="btn-primary" style={{ padding: "8px 20px", fontSize: 12, background: "rgba(255,255,255,0.05)", border: "1px solid #6E38F7", color: "#A084FF" }}>
                                         <Download size={14} /> EXPORTAR PDF
                                     </button>
                                 </div>
@@ -4845,13 +5061,13 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                 style={{ cursor: "pointer", display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 0" }}
                                             >
                                                 <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-                                                    <div style={{ width: 32, height: 32, borderRadius: 8, background: "rgba(139, 92, 246, 0.1)", color: "#8B5CF6", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 900, fontSize: 14 }}>{idx + 1}</div>
+                                                    <div style={{ width: 32, height: 32, borderRadius: 8, background: "rgba(110, 56, 247, 0.1)", color: "#A084FF", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 900, fontSize: 14 }}>{idx + 1}</div>
                                                     <div>
                                                         <div style={{ fontWeight: 800, fontSize: 16 }}>{mod.title}</div>
-                                                        <div style={{ fontSize: 11, color: "#6B7280" }}>{mod.desc}</div>
+                                                        <div style={{ fontSize: 11, color: "#8B8E9C" }}>{mod.desc}</div>
                                                     </div>
                                                 </div>
-                                                {expandedResearch === idx ? <ChevronDown size={20} color="#4B5563" /> : <ChevronRight size={20} color="#4B5563" />}
+                                                {expandedResearch === idx ? <ChevronDown size={20} color="#6B6E7B" /> : <ChevronRight size={20} color="#6B6E7B" />}
                                             </div>
                                             {expandedResearch === idx && (
                                                 <div className="anim-in" style={{ padding: "20px 0 20px 48px", color: "#D1D5DB", fontSize: 14, lineHeight: 1.8, whiteSpace: "pre-wrap" }}>
@@ -4993,7 +5209,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                 </div>
                             </div>
                             <div style={{ marginTop: 60, display: "flex", justifyContent: "center" }}>
-                                <a href="https://wa.link/1jfhfr" target="_blank" rel="noopener noreferrer" className="btn-primary" style={{ padding: "16px 36px", fontSize: 18, borderRadius: 100, display: "flex", alignItems: "center", gap: 12, background: "linear-gradient(135deg, #10B981 0%, #059669 100%)", boxShadow: "0 10px 30px rgba(16, 185, 129, 0.3)" }}>
+                                <a href="https://wa.link/1jfhfr" target="_blank" rel="noopener noreferrer" className="btn-primary" style={{ padding: "16px 36px", fontSize: 18, borderRadius: 100, display: "flex", alignItems: "center", gap: 12, background: "linear-gradient(135deg, #3DD68C 0%, #2FB574 100%)", boxShadow: "0 10px 30px rgba(16, 185, 129, 0.3)" }}>
                                     <MessageSquare size={20} />
                                     Comunícate con nosotros
                                 </a>
@@ -5009,7 +5225,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                             <div style={{ display: "grid", gridTemplateColumns: "1fr 1.5fr", gap: 60 }}>
                                 <div className="glass-card" style={{ padding: 40, textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center" }}>
                                     <div style={{ marginBottom: 32, position: "relative" }}>
-                                        <div style={{ width: 220, height: 220, borderRadius: "50%", background: "rgba(255,255,255,0.05)", border: "2px solid rgba(139, 92, 246, 0.3)", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
+                                        <div style={{ width: 220, height: 220, borderRadius: "50%", background: "rgba(255,255,255,0.05)", border: "2px solid rgba(110, 56, 247, 0.3)", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
                                             {userPhoto ? (
                                                 <img src={userPhoto} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                                             ) : (
@@ -5019,19 +5235,19 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                 </div>
                                             )}
                                         </div>
-                                        <label style={{ position: "absolute", bottom: 10, right: 10, background: "#8B5CF6", color: "#fff", width: 54, height: 54, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", border: "4px solid #030303", cursor: "pointer", transition: "0.2s" }} className="hover-scale">
+                                        <label style={{ position: "absolute", bottom: 10, right: 10, background: "#6E38F7", color: "#fff", width: 54, height: 54, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", border: "4px solid #0C0D11", cursor: "pointer", transition: "0.2s" }} className="hover-scale">
                                             <Plus />
                                             <input type="file" hidden accept="image/*" onChange={handlePhotoUpload} />
                                         </label>
                                     </div>
                                     <h3 style={{ fontSize: 24, fontWeight: 900, marginBottom: 4 }}>{user?.name}</h3>
-                                    <p style={{ color: "#4B5563", fontSize: 14 }}>{user?.email}</p>
+                                    <p style={{ color: "#6B6E7B", fontSize: 14 }}>{user?.email}</p>
                                 </div>
 
                                 <div style={{ display: "flex", flexDirection: "column", gap: 32 }}>
                                     <div className="glass-card" style={{ padding: 32 }}>
                                         <h4 style={{ fontSize: 18, fontWeight: 800, marginBottom: 16 }}>Sube tu cara</h4>
-                                        <p style={{ color: "#9CA3AF", fontSize: 14, lineHeight: 1.6, marginBottom: 24 }}>
+                                        <p style={{ color: "#A6A8B6", fontSize: 14, lineHeight: 1.6, marginBottom: 24 }}>
                                             Utiliza una foto clara de tu rostro. Esta foto se usará como tu identidad en la comunidad ClickAds y en tu perfil personal.
                                         </p>
                                         <label className="btn-primary" style={{ display: "inline-flex", justifyContent: "center", cursor: "pointer" }}>
@@ -5044,11 +5260,11 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                         <h4 style={{ fontSize: 18, fontWeight: 800, marginBottom: 16 }}>Datos de Acceso</h4>
                                         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
                                             <div>
-                                                <label style={{ fontSize: 11, fontWeight: 900, color: "#4B5563", textTransform: "uppercase" }}>Nombre Registrado</label>
+                                                <label style={{ fontSize: 11, fontWeight: 900, color: "#6B6E7B", textTransform: "uppercase" }}>Nombre Registrado</label>
                                                 <div style={{ padding: "12px 0", borderBottom: "1px solid rgba(255,255,255,0.05)", fontWeight: 600 }}>{user?.name}</div>
                                             </div>
                                             <div>
-                                                <label style={{ fontSize: 11, fontWeight: 900, color: "#4B5563", textTransform: "uppercase" }}>Email de Cuenta</label>
+                                                <label style={{ fontSize: 11, fontWeight: 900, color: "#6B6E7B", textTransform: "uppercase" }}>Email de Cuenta</label>
                                                 <div style={{ padding: "12px 0", borderBottom: "1px solid rgba(255,255,255,0.05)", fontWeight: 600 }}>{user?.email}</div>
                                             </div>
                                         </div>
@@ -5056,9 +5272,9 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
 
                                     <div className="glass-card" style={{ padding: 32 }}>
                                         <h4 style={{ fontSize: 18, fontWeight: 800, marginBottom: 16 }}>API Key de APIMart</h4>
-                                        <p style={{ color: "#9CA3AF", fontSize: 14, lineHeight: 1.6, marginBottom: 20 }}>
+                                        <p style={{ color: "#A6A8B6", fontSize: 14, lineHeight: 1.6, marginBottom: 20 }}>
                                             Conecta tu propia llave de APIMart para generar imágenes y textos con IA. Puedes crearla en{" "}
-                                            <a href={APIMART_KEYS_URL} target="_blank" rel="noopener noreferrer" style={{ color: "#A78BFA" }}>apimart.ai/keys</a>.
+                                            <a href={APIMART_KEYS_URL} target="_blank" rel="noopener noreferrer" style={{ color: "#A084FF" }}>apimart.ai/keys</a>.
                                         </p>
                                         <div style={{ display: "flex", gap: 12 }}>
                                             <input
@@ -5087,7 +5303,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                     <div className="glass-card" style={{ padding: 32 }}>
                                         <h4 style={{ fontSize: 18, fontWeight: 800, marginBottom: 16 }}>Acceso Administrador</h4>
                                         {isAdmin ? (
-                                            <div style={{ background: "rgba(16, 185, 129, 0.1)", border: "1px solid #10B981", padding: 20, borderRadius: 16, color: "#10B981", fontWeight: 800, display: "flex", gap: 12, alignItems: "center" }}>
+                                            <div style={{ background: "rgba(16, 185, 129, 0.1)", border: "1px solid #3DD68C", padding: 20, borderRadius: 16, color: "#3DD68C", fontWeight: 800, display: "flex", gap: 12, alignItems: "center" }}>
                                                 <ShieldCheck size={24} /> MODO ADMIN ACTIVADO
                                                 <button
                                                     onClick={() => {
@@ -5095,14 +5311,14 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                         localStorage.removeItem(getUKey("clickads_admin_mode"));
                                                         setToast({ msg: "Modo Admin desactivado", type: 'success' });
                                                     }}
-                                                    style={{ marginLeft: "auto", background: "none", border: "none", color: "#EF4444", fontSize: 11, fontWeight: 900, cursor: "pointer", textTransform: "uppercase" }}
+                                                    style={{ marginLeft: "auto", background: "none", border: "none", color: "#FF6B70", fontSize: 11, fontWeight: 900, cursor: "pointer", textTransform: "uppercase" }}
                                                 >
                                                     Desactivar
                                                 </button>
                                             </div>
                                         ) : (
                                             <>
-                                                <p style={{ color: "#9CA3AF", fontSize: 14, lineHeight: 1.6, marginBottom: 20 }}>
+                                                <p style={{ color: "#A6A8B6", fontSize: 14, lineHeight: 1.6, marginBottom: 20 }}>
                                                     Si eres parte del equipo de ClickAds, introduce tu clave secreta para gestionar contenido.
                                                 </p>
                                                 <div style={{ display: "flex", gap: 12 }}>
@@ -5145,10 +5361,10 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                         <div style={{ width: "100%" }}>
                             <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 40 }}>Mi Biblioteca</h1>
 
-                            {library.length > 0 && (
+                            {bizLibrary.length > 0 && (
                                 <div style={{ display: "flex", gap: 8, marginBottom: 32, overflowX: "auto", paddingBottom: 8 }}>
                                     <div className={`community-cat ${libProjectFilter === 'all' ? 'active' : ''}`} onClick={() => setLibProjectFilter('all')}>Todos</div>
-                                    {Array.from(new Set(library.map(ad => ad.projectName))).map(pName => (
+                                    {Array.from(new Set(bizLibrary.map(ad => ad.projectName))).map(pName => (
                                         <div key={pName} className={`community-cat ${libProjectFilter === pName ? 'active' : ''}`} onClick={() => setLibProjectFilter(pName)}>
                                             {pName}
                                         </div>
@@ -5157,10 +5373,10 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                             )}
 
                             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: 24 }}>
-                                {library.filter(ad => libProjectFilter === 'all' || ad.projectName === libProjectFilter).map(ad => (
+                                {bizLibrary.filter(ad => libProjectFilter === 'all' || ad.projectName === libProjectFilter).map(ad => (
                                     <div key={ad.id} className="glass-card" style={{ padding: 12, position: "relative" }}>
                                         <div style={{ position: "absolute", top: 20, right: 20, display: "flex", gap: 8, zIndex: 10 }}>
-                                            <button onClick={() => removeFromLibrary(ad.id)} style={{ background: "rgba(239, 68, 68, 0.2)", border: "none", color: "#EF4444", width: 32, height: 32, borderRadius: 10, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}><Trash2 size={14} /></button>
+                                            <button onClick={() => removeFromLibrary(ad.id)} style={{ background: "rgba(239, 68, 68, 0.2)", border: "none", color: "#FF6B70", width: 32, height: 32, borderRadius: 10, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}><Trash2 size={14} /></button>
                                         </div>
                                         <div
                                             style={{ position: "relative", cursor: "zoom-in", overflow: "hidden", borderRadius: 12 }}
@@ -5174,15 +5390,15 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                         </div>
 
                                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 12 }}>
-                                            <div style={{ fontSize: 11, fontWeight: 700, color: "#9CA3AF" }}>{ad.projectName}</div>
-                                            <button onClick={() => downloadSingleImage(ad.image, ad.projectName)} style={{ background: "rgba(16, 185, 129, 0.1)", border: "1px solid rgba(16, 185, 129, 0.3)", color: "#10B981", borderRadius: 8, padding: "6px 12px", cursor: "pointer", display: "flex", alignItems: "center", gap: 6, fontSize: 10, fontWeight: 900 }}>
+                                            <div style={{ fontSize: 11, fontWeight: 700, color: "#A6A8B6" }}>{ad.projectName}</div>
+                                            <button onClick={() => downloadSingleImage(ad.image, ad.projectName)} style={{ background: "rgba(16, 185, 129, 0.1)", border: "1px solid rgba(16, 185, 129, 0.3)", color: "#3DD68C", borderRadius: 8, padding: "6px 12px", cursor: "pointer", display: "flex", alignItems: "center", gap: 6, fontSize: 10, fontWeight: 900 }}>
                                                 <Download size={14} /> Descargar
                                             </button>
                                         </div>
 
                                         {ad.copy && (
                                             <div style={{ marginTop: 12, padding: 12, background: "rgba(255,255,255,0.03)", borderRadius: 12, border: "1px solid rgba(255,255,255,0.05)" }}>
-                                                <div style={{ fontSize: 10, fontWeight: 900, color: "#8B5CF6", marginBottom: 8, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                                                <div style={{ fontSize: 10, fontWeight: 900, color: "#A084FF", marginBottom: 8, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                                                     AD COPY GUARDADO
                                                     <button
                                                         onClick={() => {
@@ -5210,24 +5426,24 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                     activeTab === 'logo_generator' && (
                         <div style={{ width: "100%" }} className="anim-in">
                             <div style={{ marginBottom: 24 }}>
-                                <button onClick={() => setTutorialVideoOpen('https://www.loom.com/embed/9ba599ab743a4eec963c918564590b6c')} style={{ cursor: 'pointer', border: 'none', display: 'inline-flex', alignItems: 'center', gap: 8, background: 'rgba(139, 92, 246, 0.1)', color: '#8B5CF6', padding: '8px 16px', borderRadius: 8, fontSize: 12, fontWeight: 800, textDecoration: 'none' }}>
+                                <button onClick={() => setTutorialVideoOpen('https://www.loom.com/embed/9ba599ab743a4eec963c918564590b6c')} style={{ cursor: 'pointer', border: 'none', display: 'inline-flex', alignItems: 'center', gap: 8, background: 'rgba(110, 56, 247, 0.1)', color: '#6E38F7', padding: '8px 16px', borderRadius: 8, fontSize: 12, fontWeight: 800, textDecoration: 'none' }}>
                                     <PlayCircle size={16} /> Ir a video tutorial de esta sección
                                 </button>
                             </div>
                             <div style={{ marginBottom: 40, textAlign: "center" }}>
                                 <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 12 }}>Diseña tu Logotipo</h1>
-                                <p style={{ color: "#9CA3AF", fontSize: 16 }}>Creamos una identidad visual coherente con tu sector y colores favoritos.</p>
+                                <p style={{ color: "#A6A8B6", fontSize: 16 }}>Creamos una identidad visual coherente con tu sector y colores favoritos.</p>
                             </div>
 
                             {logoStep === 0 && (
                                 <div className="glass-card" style={{ padding: 40, maxWidth: 600, margin: "0 auto" }}>
                                     <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
                                         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                                            <label style={{ fontSize: 11, fontWeight: 800, color: "#9CA3AF", textTransform: "uppercase" }}>Nombre de tu Negocio</label>
+                                            <label style={{ fontSize: 11, fontWeight: 800, color: "#A6A8B6", textTransform: "uppercase" }}>Nombre de tu Negocio</label>
                                             <input className="input-field" placeholder="Ej: ClickAds Pro, BarberShop..." value={logoBusinessName} onChange={(e) => setLogoBusinessName(e.target.value)} />
                                         </div>
                                         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                                            <label style={{ fontSize: 11, fontWeight: 800, color: "#9CA3AF", textTransform: "uppercase" }}>Sector / Industria</label>
+                                            <label style={{ fontSize: 11, fontWeight: 800, color: "#A6A8B6", textTransform: "uppercase" }}>Sector / Industria</label>
                                             <input className="input-field" placeholder="Ej: Ecommerce de Belleza, Tecnología..." value={logoSector} onChange={(e) => setLogoSector(e.target.value)} />
                                         </div>
                                         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 24 }}>
@@ -5249,7 +5465,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                             {logoStep === 1 && (
                                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 60, alignItems: "start" }} className="anim-in">
                                     <div style={{ display: "flex", flexDirection: "column", gap: 32 }}>
-                                        <div className="glass-card" style={{ padding: 40, border: "2px solid #8B5CF6", position: "relative", minHeight: 400, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                                        <div className="glass-card" style={{ padding: 40, border: "2px solid #6E38F7", position: "relative", minHeight: 400, display: "flex", alignItems: "center", justifyContent: "center" }}>
                                             {isGeneratingLogo ? (
                                                 <div style={{ textAlign: "center" }}>
                                                     <Loader2 className="animate-spin" size={48} style={{ color: logoPrimaryColor, margin: "0 auto 16px" }} />
@@ -5263,16 +5479,32 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                             <button
                                                 onClick={() => downloadSingleImage(finalLogo, `${logoBusinessName}_logo`)}
                                                 className="btn-primary"
-                                                style={{ width: "100%", background: "#10B981", height: 60, fontSize: 18 }}
+                                                style={{ width: "100%", background: "#3DD68C", height: 60, fontSize: 18 }}
                                             >
                                                 <Download /> DESCARGAR ESTE LOGO
+                                            </button>
+                                        )}
+                                        {!isGeneratingLogo && finalLogo && activeBusiness && (
+                                            <button
+                                                onClick={async () => {
+                                                    try {
+                                                        const logo = await toPngDataUrl(finalLogo);
+                                                        const base = activeBusiness.brandKit || emptyKit();
+                                                        saveBrandKit({ ...base, logo, updatedAt: Date.now() });
+                                                        setToast({ msg: base.status === "accepted" ? `Logo actualizado en el kit de ${activeBusiness.name}` : `Logo guardado en el kit de ${activeBusiness.name}. Revisa y acepta el kit.`, type: 'success' });
+                                                        if (base.status !== "accepted") setActiveTab('brand_kit');
+                                                    } catch (e: any) { setToast({ msg: e.message, type: 'error' }); }
+                                                }}
+                                                style={{ width: "100%", marginTop: 12, background: "rgba(110,56,247,0.12)", border: "1px solid rgba(110,56,247,0.35)", color: "#fff", height: 52, borderRadius: 16, fontSize: 15, fontWeight: 800, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}
+                                            >
+                                                <Palette size={18} /> USAR EN EL KIT DE MARCA DE {activeBusiness.name.toUpperCase()}
                                             </button>
                                         )}
                                     </div>
 
                                     <div className="glass-card" style={{ padding: 40, minHeight: 400 }}>
                                         <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 24 }}>
-                                            <div style={{ width: 40, height: 40, borderRadius: 12, background: "rgba(139, 92, 246, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#8B5CF6" }}>
+                                            <div style={{ width: 40, height: 40, borderRadius: 12, background: "rgba(110, 56, 247, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#A084FF" }}>
                                                 <Edit3 size={20} />
                                             </div>
                                             <h2 style={{ fontSize: 24, fontWeight: 900 }}>Perfeccionar Logo</h2>
@@ -5280,7 +5512,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
 
                                         <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
                                             <div>
-                                                <label style={{ display: "block", fontSize: 12, fontWeight: 900, color: "#8B5CF6", marginBottom: 12, textTransform: "uppercase" }}>¿Qué te gustó de este logo?</label>
+                                                <label style={{ display: "block", fontSize: 12, fontWeight: 900, color: "#A084FF", marginBottom: 12, textTransform: "uppercase" }}>¿Qué te gustó de este logo?</label>
                                                 <textarea
                                                     className="input-field"
                                                     placeholder="Ej: El símbolo me encanta, la tipografía es limpia..."
@@ -5291,7 +5523,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                             </div>
 
                                             <div>
-                                                <label style={{ display: "block", fontSize: 12, fontWeight: 900, color: "#EF4444", marginBottom: 12, textTransform: "uppercase" }}>¿Qué no te gustó o quieres cambiar?</label>
+                                                <label style={{ display: "block", fontSize: 12, fontWeight: 900, color: "#FF6B70", marginBottom: 12, textTransform: "uppercase" }}>¿Qué no te gustó o quieres cambiar?</label>
                                                 <textarea
                                                     className="input-field"
                                                     placeholder="Ej: El color es muy oscuro, haz el icono más pequeño..."
@@ -5312,7 +5544,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
 
                                             <button
                                                 onClick={() => setLogoStep(0)}
-                                                style={{ width: "100%", background: "transparent", border: "1px solid rgba(255,255,255,0.1)", color: "#9CA3AF", padding: "12px", borderRadius: 12, fontSize: 12, fontWeight: 700, cursor: "pointer" }}
+                                                style={{ width: "100%", background: "transparent", border: "1px solid rgba(255,255,255,0.1)", color: "#A6A8B6", padding: "12px", borderRadius: 12, fontSize: 12, fontWeight: 700, cursor: "pointer" }}
                                             >
                                                 Empezar desde cero
                                             </button>
@@ -5328,25 +5560,25 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                     activeTab === 'landing' && (
                         <div style={{ width: "100%" }} className="anim-in">
                             <div style={{ marginBottom: 24 }}>
-                                <button onClick={() => setTutorialVideoOpen('https://www.loom.com/embed/0ecfd7bdd76f4522b10a72dc7c1e93aa')} style={{ cursor: 'pointer', border: 'none', display: 'inline-flex', alignItems: 'center', gap: 8, background: 'rgba(139, 92, 246, 0.1)', color: '#8B5CF6', padding: '8px 16px', borderRadius: 8, fontSize: 12, fontWeight: 800, textDecoration: 'none' }}>
+                                <button onClick={() => setTutorialVideoOpen('https://www.loom.com/embed/0ecfd7bdd76f4522b10a72dc7c1e93aa')} style={{ cursor: 'pointer', border: 'none', display: 'inline-flex', alignItems: 'center', gap: 8, background: 'rgba(110, 56, 247, 0.1)', color: '#6E38F7', padding: '8px 16px', borderRadius: 8, fontSize: 12, fontWeight: 800, textDecoration: 'none' }}>
                                     <PlayCircle size={16} /> Ir a video tutorial de esta sección
                                 </button>
                             </div>
                             {!activeProjectId ? (
                                 <>
-                                    <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 40 }}>Mis Proyectos (Landing)</h1>
+                                    <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 40 }}>Mis productos (Landing) <span style={{ color: "#A6A8B6", fontWeight: 600, fontSize: 18 }}>· {activeBusiness?.name}</span></h1>
                                     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 24 }}>
-                                        <div onClick={() => setShowProjectModal(true)} className="project-card" style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, border: "2px dashed rgba(139,92,246,0.3)" }}>
-                                            <Plus size={24} /> <span style={{ fontWeight: 800 }}>Nuevo Proyecto</span>
+                                        <div onClick={() => setShowProjectModal(true)} className="project-card" style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, border: "2px dashed rgba(110, 56, 247,0.3)" }}>
+                                            <Plus size={24} /> <span style={{ fontWeight: 800 }}>Nuevo producto</span>
                                         </div>
-                                        {projects.map(project => (
+                                        {bizProjects.map(project => (
                                             <div key={project.id} onClick={() => setActiveProjectId(project.id)} className="project-card" style={{ cursor: "pointer" }}>
                                                 <div style={{ display: "flex", gap: 4, marginBottom: 20 }}>
-                                                    <div style={{ width: 32, height: 32, background: project.primaryColor || "#8B5CF6", borderRadius: 8 }} />
-                                                    <div style={{ width: 16, height: 32, background: project.secondaryColor || "#FFFFFF", borderRadius: 4 }} />
+                                                    <div style={{ width: 32, height: 32, background: activeKit?.colors.primary || project.primaryColor || "#8B5CF6", borderRadius: 8 }} />
+                                                    <div style={{ width: 16, height: 32, background: activeKit?.colors.secondary || project.secondaryColor || "#FFFFFF", borderRadius: 4 }} />
                                                 </div>
-                                                <h3 style={{ fontSize: 18, fontWeight: 800, fontFamily: project.font }}>{project.name}</h3>
-                                                <p style={{ fontSize: 12, color: "#9CA3AF", marginTop: 4 }}>Seleccionar este proyecto</p>
+                                                <h3 style={{ fontSize: 18, fontWeight: 800, fontFamily: activeKit ? `"${activeKit.headingFont}"` : project.font }}>{project.name}</h3>
+                                                <p style={{ fontSize: 12, color: "#A6A8B6", marginTop: 4 }}>Seleccionar este proyecto</p>
                                             </div>
                                         ))}
                                     </div>
@@ -5355,11 +5587,11 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                 <div>
                                     <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 32 }}>
                                         <div style={{ display: "flex", gap: 24, alignItems: "center" }}>
-                                            <button onClick={() => setActiveProjectId(null)} style={{ color: "#9CA3AF", background: "none", border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: 8, fontWeight: 700 }}><ArrowLeft size={16} /> Volver</button>
+                                            <button onClick={() => setActiveProjectId(null)} style={{ color: "#A6A8B6", background: "none", border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: 8, fontWeight: 700 }}><ArrowLeft size={16} /> Volver</button>
                                             <h1 style={{ fontSize: 24, fontWeight: 900 }}>Generador de Landing Page</h1>
                                         </div>
                                         <div style={{ textAlign: "right" }}>
-                                            <div style={{ fontSize: 10, fontWeight: 700, opacity: 0.5 }}>PROYECTO ACTIVO</div>
+                                            <div style={{ fontSize: 10, fontWeight: 700, opacity: 0.5 }}>PRODUCTO ACTIVO</div>
                                             <div style={{ fontWeight: 900, fontSize: 24, fontFamily: activeProject?.font, color: activeProject?.primaryColor }}>{activeProject?.name}</div>
                                         </div>
                                     </div>
@@ -5437,7 +5669,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                             <input className="input-field" placeholder="Precio x3 (Ej: $99.99)" value={lPrice3} onChange={(e) => { setLPrice3(e.target.value); updateActiveProject({ lPrice3: e.target.value }); }} />
                                                             <input className="input-field" placeholder="Precio x4 (Ej: $129.99)" value={lPrice4} onChange={(e) => { setLPrice4(e.target.value); updateActiveProject({ lPrice4: e.target.value }); }} />
                                                         </div>
-                                                        <p style={{ fontSize: 10, color: "#6B7280", marginTop: 10 }}>* Estos precios aparecerán en los packs de tu diseño.</p>
+                                                        <p style={{ fontSize: 10, color: "#8B8E9C", marginTop: 10 }}>* Estos precios aparecerán en los packs de tu diseño.</p>
                                                     </div>
                                                 )}
 
@@ -5448,7 +5680,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                             <textarea className="input-field" placeholder="SITUACIÓN ANTES (Ej: Fatiga, cansancio extremo, dolor articular...)" value={lBefore} onChange={(e) => { setLBefore(e.target.value); updateActiveProject({ lBefore: e.target.value }); }} style={{ height: 60, fontSize: 13 }} />
                                                             <textarea className="input-field" placeholder="SITUACIÓN DESPUÉS (Ej: Energía total, recuperación rápida, vida activa...)" value={lAfter} onChange={(e) => { setLAfter(e.target.value); updateActiveProject({ lAfter: e.target.value }); }} style={{ height: 60, fontSize: 13 }} />
                                                         </div>
-                                                        <p style={{ fontSize: 10, color: "#6B7280", marginTop: 10 }}>* Describe el dolor vs la solución para generar el diseño comparativo.</p>
+                                                        <p style={{ fontSize: 10, color: "#8B8E9C", marginTop: 10 }}>* Describe el dolor vs la solución para generar el diseño comparativo.</p>
                                                     </div>
                                                 )}
 
@@ -5456,7 +5688,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                     <div className="anim-in" style={{ background: "rgba(255,255,255,0.02)", padding: 20, borderRadius: 20, border: "1px solid rgba(255,255,255,0.05)", marginBottom: 20 }}>
                                                         <label style={{ display: "block", fontSize: 11, fontWeight: 900, color: activeProject?.primaryColor, marginBottom: 12, textTransform: "uppercase" }}>Puntos Clave / Beneficios</label>
                                                         <textarea className="input-field" placeholder="Ej: - Recuperación Rápida, - Energía Prolongada, - Sabor Increíble... " value={lBenefits} onChange={(e) => { setLBenefits(e.target.value); updateActiveProject({ lBenefits: e.target.value }); }} style={{ height: 100, fontSize: 13 }} />
-                                                        <p style={{ fontSize: 10, color: "#6B7280", marginTop: 10 }}>* Lista 3 o 5 beneficios para un diseño equilibrado.</p>
+                                                        <p style={{ fontSize: 10, color: "#8B8E9C", marginTop: 10 }}>* Lista 3 o 5 beneficios para un diseño equilibrado.</p>
                                                     </div>
                                                 )}
 
@@ -5489,7 +5721,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                             <input className="input-field" placeholder="Su Especialidad (Ej: Dermatóloga Clínica)" value={lAuthTitle} onChange={(e) => { setLAuthTitle(e.target.value); updateActiveProject({ lAuthTitle: e.target.value }); }} />
                                                             <textarea className="input-field" placeholder="Lo que testifica el experto (Ej: Recomiendo este producto por sus componentes...)" value={lAuthQuote} onChange={(e) => { setLAuthQuote(e.target.value); updateActiveProject({ lAuthQuote: e.target.value }); }} style={{ height: 60, fontSize: 13 }} />
                                                         </div>
-                                                        <p style={{ fontSize: 10, color: "#6B7280", marginTop: 10 }}>* Se generará un modelo fotorrealista con uniforme profesional.</p>
+                                                        <p style={{ fontSize: 10, color: "#8B8E9C", marginTop: 10 }}>* Se generará un modelo fotorrealista con uniforme profesional.</p>
                                                     </div>
                                                 )}
 
@@ -5497,7 +5729,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                     <div className="anim-in" style={{ background: "rgba(255,255,255,0.02)", padding: 20, borderRadius: 20, border: "1px solid rgba(255,255,255,0.05)", marginBottom: 20 }}>
                                                         <label style={{ display: "block", fontSize: 11, fontWeight: 900, color: activeProject?.primaryColor, marginBottom: 12, textTransform: "uppercase" }}>Manual de Uso (Pasos)</label>
                                                         <textarea className="input-field" placeholder="1. Paso uno... 2. Paso dos... 3. Disfruta..." value={lUsage} onChange={(e) => { setLUsage(e.target.value); updateActiveProject({ lUsage: e.target.value }); }} style={{ height: 100, fontSize: 13 }} />
-                                                        <p style={{ fontSize: 10, color: "#6B7280", marginTop: 10 }}>* Describe 3 pasos para que la IA genere las fotos secuenciales.</p>
+                                                        <p style={{ fontSize: 10, color: "#8B8E9C", marginTop: 10 }}>* Describe 3 pasos para que la IA genere las fotos secuenciales.</p>
                                                     </div>
                                                 )}
 
@@ -5505,7 +5737,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                     <div className="anim-in" style={{ background: "rgba(255,255,255,0.02)", padding: 20, borderRadius: 20, border: "1px solid rgba(255,255,255,0.05)", marginBottom: 20 }}>
                                                         <label style={{ display: "block", fontSize: 11, fontWeight: 900, color: activeProject?.primaryColor, marginBottom: 12, textTransform: "uppercase" }}>Información de Envío y Pago</label>
                                                         <textarea className="input-field" placeholder="Ej: Envío Seguro a todo el país, Pago Contraentrega, Recibe en 2-3 días..." value={lLogistics} onChange={(e) => { setLLogistics(e.target.value); updateActiveProject({ lLogistics: e.target.value }); }} style={{ height: 100, fontSize: 13 }} />
-                                                        <p style={{ fontSize: 10, color: "#6B7280", marginTop: 10 }}>* Describe transportistas o métodos de pago para incluirlos como logos.</p>
+                                                        <p style={{ fontSize: 10, color: "#8B8E9C", marginTop: 10 }}>* Describe transportistas o métodos de pago para incluirlos como logos.</p>
                                                     </div>
                                                 )}
 
@@ -5598,9 +5830,9 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
 
 
                                                     {showLandingRefine && (
-                                                        <div className="anim-in" style={{ marginBottom: 24, padding: 24, background: "rgba(139,92,246,0.1)", borderRadius: 24, border: "1px solid rgba(139,92,246,0.2)" }}>
+                                                        <div className="anim-in" style={{ marginBottom: 24, padding: 24, background: "rgba(110, 56, 247,0.1)", borderRadius: 24, border: "1px solid rgba(110, 56, 247,0.2)" }}>
                                                             <label style={{ display: "block", fontSize: 10, fontWeight: 900, color: activeProject?.primaryColor, marginBottom: 12, textTransform: "uppercase" }}>¿Qué debería cambiar en este diseño?</label>
-                                                            <p style={{ fontSize: 11, color: "#9CA3AF", marginBottom: 16 }}>Describe qué no te gustó o qué detalle técnico debemos corregir.</p>
+                                                            <p style={{ fontSize: 11, color: "#A6A8B6", marginBottom: 16 }}>Describe qué no te gustó o qué detalle técnico debemos corregir.</p>
                                                             <textarea
                                                                 className="input-field"
                                                                 placeholder="Ej: No me gusta el modelo, cámbialo por una mujer joven. Haz el título en color rojo..."
@@ -5617,7 +5849,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                                 >
                                                                     {isRefining ? <Loader2 className="animate-spin" size={16} /> : "REFINAR DISEÑO"}
                                                                 </button>
-                                                                <button className="btn-primary" style={{ padding: "14px", fontSize: 12, background: "transparent", border: "none", color: "#9CA3AF" }} onClick={() => { setShowLandingRefine(false); setRefiningText(""); }}>CANCELAR</button>
+                                                                <button className="btn-primary" style={{ padding: "14px", fontSize: 12, background: "transparent", border: "none", color: "#A6A8B6" }} onClick={() => { setShowLandingRefine(false); setRefiningText(""); }}>CANCELAR</button>
                                                             </div>
                                                         </div>
                                                     )}
@@ -5656,10 +5888,10 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 32, gap: 24 }}>
                                 <div style={{ flex: 1 }}>
                                     <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 8, display: "flex", alignItems: "center", gap: 12 }}>
-                                        <MessageSquare size={28} color="#10B981" /> WhatsApp Reviews AI
+                                        <MessageSquare size={28} color="#3DD68C" /> WhatsApp Reviews AI
                                        
                                     </h1>
-                                    <p style={{ color: "#9CA3AF", fontSize: 14, margin: 0 }}>
+                                    <p style={{ color: "#A6A8B6", fontSize: 14, margin: 0 }}>
                                         Genera capturas de pantalla de WhatsApp hiperrealistas con reseñas de clientes para usar en anuncios, landing pages y redes sociales.
                                     </p>
                                 </div>
@@ -5711,7 +5943,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                     
                                     {/* Select Style (Step 0) */}
                                     <div>
-                                        <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#A78BFA", textTransform: "uppercase", marginBottom: 12 }}>1. Selecciona el Estilo</label>
+                                        <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#A084FF", textTransform: "uppercase", marginBottom: 12 }}>1. Selecciona el Estilo</label>
                                         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 16 }}>
                                             {[
                                                 { id: 'Chats', label: 'Chats', desc: 'Conversación de 2 personas', icon: MessageSquare },
@@ -5727,17 +5959,17 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                         style={{
                                                             padding: "16px",
                                                             borderRadius: 16,
-                                                            background: isSel ? "rgba(139, 92, 246, 0.1)" : "rgba(255,255,255,0.01)",
-                                                            border: isSel ? "2px solid #8B5CF6" : "1px solid rgba(255,255,255,0.05)",
+                                                            background: isSel ? "rgba(110, 56, 247, 0.1)" : "rgba(255,255,255,0.01)",
+                                                            border: isSel ? "2px solid #6E38F7" : "1px solid rgba(255,255,255,0.05)",
                                                             cursor: "pointer",
                                                             textAlign: "center",
                                                             transition: "all 0.2s"
                                                         }}
                                                         className="hover-scale"
                                                     >
-                                                        <Icon size={20} style={{ color: isSel ? "#8B5CF6" : "#6B7280", margin: "0 auto 8px" }} />
-                                                        <div style={{ fontSize: 13, fontWeight: 800, color: isSel ? "#fff" : "#9CA3AF" }}>{s.label}</div>
-                                                        <div style={{ fontSize: 9, color: "#6B7280", marginTop: 4 }}>{s.desc}</div>
+                                                        <Icon size={20} style={{ color: isSel ? "#6E38F7" : "#8B8E9C", margin: "0 auto 8px" }} />
+                                                        <div style={{ fontSize: 13, fontWeight: 800, color: isSel ? "#fff" : "#A6A8B6" }}>{s.label}</div>
+                                                        <div style={{ fontSize: 9, color: "#8B8E9C", marginTop: 4 }}>{s.desc}</div>
                                                     </div>
                                                 );
                                             })}
@@ -5746,11 +5978,11 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
 
                                     <hr style={{ border: "none", borderTop: "1px solid rgba(255,255,255,0.05)" }} />
 
-                                    <h3 style={{ fontSize: 13, fontWeight: 800, color: "#A78BFA", textTransform: "uppercase", margin: 0 }}>2. Personaliza la Conversación</h3>
+                                    <h3 style={{ fontSize: 13, fontWeight: 800, color: "#A084FF", textTransform: "uppercase", margin: 0 }}>2. Personaliza la Conversación</h3>
 
                                     {/* Paso 1: Subir producto */}
                                     <div>
-                                        <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#9CA3AF", textTransform: "uppercase", marginBottom: 8 }}>Paso 1: Foto del Producto</label>
+                                        <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#A6A8B6", textTransform: "uppercase", marginBottom: 8 }}>Paso 1: Foto del Producto</label>
                                         <div style={{ display: "flex", gap: 16, alignItems: "center" }}>
                                             <div style={{ width: 64, height: 64, borderRadius: 12, background: "rgba(255,255,255,0.02)", border: "1px dashed rgba(255,255,255,0.1)", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
                                                 {waReviewProductImage || activeProject?.productPreview ? (
@@ -5790,7 +6022,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
 
                                     {/* Input: Product Name Override */}
                                     <div>
-                                        <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#9CA3AF", textTransform: "uppercase", marginBottom: 8 }}>Nombre del Producto</label>
+                                        <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#A6A8B6", textTransform: "uppercase", marginBottom: 8 }}>Nombre del Producto</label>
                                         <input
                                             className="input-field"
                                             placeholder="Ej: Suero Capilar, Protector Solar..."
@@ -5802,7 +6034,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
                                         {/* Paso 2: Tipo de conversación */}
                                         <div>
-                                            <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#9CA3AF", textTransform: "uppercase", marginBottom: 8 }}>Paso 2: Tipo de Conversación</label>
+                                            <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#A6A8B6", textTransform: "uppercase", marginBottom: 8 }}>Paso 2: Tipo de Conversación</label>
                                             <select
                                                 value={waReviewConvType}
                                                 onChange={(e) => setWaReviewConvType(e.target.value)}
@@ -5816,7 +6048,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
 
                                         {/* Paso 3: Nombre del cliente */}
                                         <div>
-                                            <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#9CA3AF", textTransform: "uppercase", marginBottom: 8 }}>Paso 3: Nombre del Cliente</label>
+                                            <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#A6A8B6", textTransform: "uppercase", marginBottom: 8 }}>Paso 3: Nombre del Cliente</label>
                                             <input
                                                 className="input-field"
                                                 placeholder="Ej: María Cliente"
@@ -5828,7 +6060,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
 
                                     {/* Paso 4: Foto del cliente (Upload or IA Avatar) */}
                                     <div>
-                                        <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#9CA3AF", textTransform: "uppercase", marginBottom: 12 }}>Paso 4: Foto de Perfil del Cliente</label>
+                                        <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#A6A8B6", textTransform: "uppercase", marginBottom: 12 }}>Paso 4: Foto de Perfil del Cliente</label>
                                         <div style={{ display: "flex", gap: 16, marginBottom: 16 }}>
                                             <button
                                                 onClick={() => setWaReviewClientPhotoType('upload')}
@@ -5838,8 +6070,8 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                     fontSize: 12,
                                                     borderRadius: 8,
                                                     border: "1px solid",
-                                                    borderColor: waReviewClientPhotoType === 'upload' ? "#8B5CF6" : "rgba(255,255,255,0.1)",
-                                                    background: waReviewClientPhotoType === 'upload' ? "rgba(139, 92, 246, 0.1)" : "transparent",
+                                                    borderColor: waReviewClientPhotoType === 'upload' ? "#6E38F7" : "rgba(255,255,255,0.1)",
+                                                    background: waReviewClientPhotoType === 'upload' ? "rgba(110, 56, 247, 0.1)" : "transparent",
                                                     color: "#fff",
                                                     cursor: "pointer"
                                                 }}
@@ -5854,8 +6086,8 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                     fontSize: 12,
                                                     borderRadius: 8,
                                                     border: "1px solid",
-                                                    borderColor: waReviewClientPhotoType === 'ia_avatar' ? "#8B5CF6" : "rgba(255,255,255,0.1)",
-                                                    background: waReviewClientPhotoType === 'ia_avatar' ? "rgba(139, 92, 246, 0.1)" : "transparent",
+                                                    borderColor: waReviewClientPhotoType === 'ia_avatar' ? "#6E38F7" : "rgba(255,255,255,0.1)",
+                                                    background: waReviewClientPhotoType === 'ia_avatar' ? "rgba(110, 56, 247, 0.1)" : "transparent",
                                                     color: "#fff",
                                                     cursor: "pointer"
                                                 }}
@@ -5897,25 +6129,25 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                             <div style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.05)", borderRadius: 16, padding: 16 }}>
                                                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 16 }}>
                                                     <div>
-                                                        <label style={{ display: "block", fontSize: 10, color: "#9CA3AF", marginBottom: 4 }}>Sexo</label>
+                                                        <label style={{ display: "block", fontSize: 10, color: "#A6A8B6", marginBottom: 4 }}>Sexo</label>
                                                         <select value={waReviewAvatarSex} onChange={(e) => setWaReviewAvatarSex(e.target.value)} className="input-field" style={{ padding: 8, fontSize: 11 }}>
                                                             {["Mujer", "Hombre"].map(v => <option key={v} value={v}>{v}</option>)}
                                                         </select>
                                                     </div>
                                                     <div>
-                                                        <label style={{ display: "block", fontSize: 10, color: "#9CA3AF", marginBottom: 4 }}>Edad</label>
+                                                        <label style={{ display: "block", fontSize: 10, color: "#A6A8B6", marginBottom: 4 }}>Edad</label>
                                                         <select value={waReviewAvatarAge} onChange={(e) => setWaReviewAvatarAge(e.target.value)} className="input-field" style={{ padding: 8, fontSize: 11 }}>
                                                             {["18-24", "25-34", "35-44", "45-60"].map(v => <option key={v} value={v}>{v} años</option>)}
                                                         </select>
                                                     </div>
                                                     <div>
-                                                        <label style={{ display: "block", fontSize: 10, color: "#9CA3AF", marginBottom: 4 }}>Etnia</label>
+                                                        <label style={{ display: "block", fontSize: 10, color: "#A6A8B6", marginBottom: 4 }}>Etnia</label>
                                                         <select value={waReviewAvatarEthnicity} onChange={(e) => setWaReviewAvatarEthnicity(e.target.value)} className="input-field" style={{ padding: 8, fontSize: 11 }}>
                                                             {["Latina", "Blanca", "Negra", "Asiática"].map(v => <option key={v} value={v}>{v}</option>)}
                                                         </select>
                                                     </div>
                                                     <div>
-                                                        <label style={{ display: "block", fontSize: 10, color: "#9CA3AF", marginBottom: 4 }}>País</label>
+                                                        <label style={{ display: "block", fontSize: 10, color: "#A6A8B6", marginBottom: 4 }}>País</label>
                                                         <select value={waReviewAvatarCountry} onChange={(e) => setWaReviewAvatarCountry(e.target.value)} className="input-field" style={{ padding: 8, fontSize: 11 }}>
                                                             {["Colombia", "México", "España", "Estados Unidos", "Brasil"].map(v => <option key={v} value={v}>{v}</option>)}
                                                         </select>
@@ -5929,7 +6161,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                         disabled={isGeneratingWaAvatar}
                                                         onClick={handleGenerateWaAvatar}
                                                         className="btn-primary"
-                                                        style={{ flex: 1, padding: "8px 16px", fontSize: 11, background: "linear-gradient(90deg, #8B5CF6, #EC4899)", justifyContent: "center" }}
+                                                        style={{ flex: 1, padding: "8px 16px", fontSize: 11, background: "#6E38F7", justifyContent: "center" }}
                                                     >
                                                         {isGeneratingWaAvatar ? <Loader2 className="animate-spin" size={14} /> : "Generar Avatar con IA"}
                                                     </button>
@@ -5943,7 +6175,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
                                         {/* Paso 5: Idioma */}
                                         <div>
-                                            <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#9CA3AF", textTransform: "uppercase", marginBottom: 8 }}>Paso 5: Idioma</label>
+                                            <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#A6A8B6", textTransform: "uppercase", marginBottom: 8 }}>Paso 5: Idioma</label>
                                             <select value={waReviewLang} onChange={(e) => setWaReviewLang(e.target.value)} className="input-field">
                                                 {["Español", "Inglés", "Portugués", "Francés"].map(v => <option key={v} value={v}>{v}</option>)}
                                             </select>
@@ -5951,7 +6183,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
 
                                         {/* Paso 6: Tono */}
                                         <div>
-                                            <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#9CA3AF", textTransform: "uppercase", marginBottom: 8 }}>Paso 6: Tono de Voz</label>
+                                            <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#A6A8B6", textTransform: "uppercase", marginBottom: 8 }}>Paso 6: Tono de Voz</label>
                                             <select value={waReviewTone} onChange={(e) => setWaReviewTone(e.target.value)} className="input-field">
                                                 {["Natural", "Muy emocionado", "Elegante", "Casual", "Divertido"].map(v => <option key={v} value={v}>{v}</option>)}
                                             </select>
@@ -5961,7 +6193,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
                                         {/* Paso 7: Longitud */}
                                         <div>
-                                            <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#9CA3AF", textTransform: "uppercase", marginBottom: 8 }}>Paso 7: Longitud</label>
+                                            <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#A6A8B6", textTransform: "uppercase", marginBottom: 8 }}>Paso 7: Longitud</label>
                                             <select value={waReviewLength} onChange={(e) => setWaReviewLength(e.target.value)} className="input-field">
                                                 {["Corta", "Media", "Larga"].map(v => <option key={v} value={v}>{v}</option>)}
                                             </select>
@@ -5969,17 +6201,17 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
 
                                         {/* Paso 8: Emojis switch */}
                                         <div>
-                                            <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#9CA3AF", textTransform: "uppercase", marginBottom: 8 }}>Paso 8: Incluir Emojis</label>
+                                            <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#A6A8B6", textTransform: "uppercase", marginBottom: 8 }}>Paso 8: Incluir Emojis</label>
                                             <div style={{ display: "flex", gap: 12, height: 50, alignItems: "center" }}>
                                                 <button
                                                     onClick={() => setWaReviewEmojis(true)}
-                                                    style={{ flex: 1, padding: "8px", borderRadius: 8, fontSize: 11, fontWeight: 700, border: "1px solid", borderColor: waReviewEmojis ? "#8B5CF6" : "rgba(255,255,255,0.05)", background: waReviewEmojis ? "rgba(139,92,246,0.1)" : "transparent", color: waReviewEmojis ? "#fff" : "#9CA3AF", cursor: "pointer" }}
+                                                    style={{ flex: 1, padding: "8px", borderRadius: 8, fontSize: 11, fontWeight: 700, border: "1px solid", borderColor: waReviewEmojis ? "#6E38F7" : "rgba(255,255,255,0.05)", background: waReviewEmojis ? "rgba(110, 56, 247,0.1)" : "transparent", color: waReviewEmojis ? "#fff" : "#A6A8B6", cursor: "pointer" }}
                                                 >
                                                     SÍ
                                                 </button>
                                                 <button
                                                     onClick={() => setWaReviewEmojis(false)}
-                                                    style={{ flex: 1, padding: "8px", borderRadius: 8, fontSize: 11, fontWeight: 700, border: "1px solid", borderColor: !waReviewEmojis ? "#8B5CF6" : "rgba(255,255,255,0.05)", background: !waReviewEmojis ? "rgba(139,92,246,0.1)" : "transparent", color: !waReviewEmojis ? "#fff" : "#9CA3AF", cursor: "pointer" }}
+                                                    style={{ flex: 1, padding: "8px", borderRadius: 8, fontSize: 11, fontWeight: 700, border: "1px solid", borderColor: !waReviewEmojis ? "#6E38F7" : "rgba(255,255,255,0.05)", background: !waReviewEmojis ? "rgba(110, 56, 247,0.1)" : "transparent", color: !waReviewEmojis ? "#fff" : "#A6A8B6", cursor: "pointer" }}
                                                 >
                                                     NO
                                                 </button>
@@ -5990,8 +6222,8 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                     {/* Paso 9: Número de mensajes */}
                                     <div>
                                         <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
-                                            <label style={{ fontSize: 11, fontWeight: 800, color: "#9CA3AF", textTransform: "uppercase" }}>Paso 9: Número de Mensajes</label>
-                                            <span style={{ fontSize: 11, fontWeight: 800, color: "#8B5CF6" }}>{waReviewMsgCount} mensajes</span>
+                                            <label style={{ fontSize: 11, fontWeight: 800, color: "#A6A8B6", textTransform: "uppercase" }}>Paso 9: Número de Mensajes</label>
+                                            <span style={{ fontSize: 11, fontWeight: 800, color: "#A084FF" }}>{waReviewMsgCount} mensajes</span>
                                         </div>
                                         <input
                                             type="range"
@@ -6000,9 +6232,9 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                             step="2"
                                             value={waReviewMsgCount}
                                             onChange={(e) => setWaReviewMsgCount(Number(e.target.value))}
-                                            style={{ width: "100%", accentColor: "#8B5CF6", cursor: "pointer" }}
+                                            style={{ width: "100%", accentColor: "#6E38F7", cursor: "pointer" }}
                                         />
-                                        <div style={{ display: "flex", justifyContent: "space-between", color: "#6B7280", fontSize: 10, marginTop: 4 }}>
+                                        <div style={{ display: "flex", justifyContent: "space-between", color: "#8B8E9C", fontSize: 10, marginTop: 4 }}>
                                             <span>2</span>
                                             <span>4</span>
                                             <span>6</span>
@@ -6013,7 +6245,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
 
                                     {/* Paso 10: Imagen del producto */}
                                     <div>
-                                        <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#9CA3AF", textTransform: "uppercase", marginBottom: 12 }}>Paso 10: Imagen enviada por el cliente</label>
+                                        <label style={{ display: "block", fontSize: 11, fontWeight: 800, color: "#A6A8B6", textTransform: "uppercase", marginBottom: 12 }}>Paso 10: Imagen enviada por el cliente</label>
                                         <div style={{ display: "flex", gap: 16, marginBottom: 16 }}>
                                             <button
                                                 onClick={() => setWaReviewProductImageType('upload')}
@@ -6023,8 +6255,8 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                     fontSize: 12,
                                                     borderRadius: 8,
                                                     border: "1px solid",
-                                                    borderColor: waReviewProductImageType === 'upload' ? "#8B5CF6" : "rgba(255,255,255,0.1)",
-                                                    background: waReviewProductImageType === 'upload' ? "rgba(139, 92, 246, 0.1)" : "transparent",
+                                                    borderColor: waReviewProductImageType === 'upload' ? "#6E38F7" : "rgba(255,255,255,0.1)",
+                                                    background: waReviewProductImageType === 'upload' ? "rgba(110, 56, 247, 0.1)" : "transparent",
                                                     color: "#fff",
                                                     cursor: "pointer"
                                                 }}
@@ -6039,8 +6271,8 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                     fontSize: 12,
                                                     borderRadius: 8,
                                                     border: "1px solid",
-                                                    borderColor: waReviewProductImageType === 'ugc' ? "#8B5CF6" : "rgba(255,255,255,0.1)",
-                                                    background: waReviewProductImageType === 'ugc' ? "rgba(139, 92, 246, 0.1)" : "transparent",
+                                                    borderColor: waReviewProductImageType === 'ugc' ? "#6E38F7" : "rgba(255,255,255,0.1)",
+                                                    background: waReviewProductImageType === 'ugc' ? "rgba(110, 56, 247, 0.1)" : "transparent",
                                                     color: "#fff",
                                                     cursor: "pointer"
                                                 }}
@@ -6054,7 +6286,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                 disabled={isGeneratingWaUgcProduct}
                                                 onClick={handleGenerateWaUgcProduct}
                                                 className="btn-primary"
-                                                style={{ width: "100%", background: "linear-gradient(90deg, #8B5CF6, #EC4899)", justifyContent: "center" }}
+                                                style={{ width: "100%", background: "#6E38F7", justifyContent: "center" }}
                                             >
                                                 {isGeneratingWaUgcProduct ? <Loader2 className="animate-spin" size={16} /> : "Generar Foto UGC de Producto con IA"}
                                             </button>
@@ -6066,7 +6298,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                         disabled={isGeneratingWaReview}
                                         onClick={handleGenerateWaReview}
                                         className="btn-primary"
-                                        style={{ width: "100%", padding: "16px 24px", justifyContent: "center", fontSize: 16, background: "linear-gradient(90deg, #8B5CF6, #EC4899)" }}
+                                        style={{ width: "100%", padding: "16px 24px", justifyContent: "center", fontSize: 16, background: "#6E38F7" }}
                                     >
                                         {isGeneratingWaReview ? <Loader2 className="animate-spin" size={20} /> : <><Sparkles size={18} /> Generar captura de WhatsApp</>}
                                     </button>
@@ -6262,7 +6494,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                         <button
                                             onClick={copyWaToClipboard}
                                             className="btn-primary"
-                                            style={{ gridColumn: "1 / -1", background: "linear-gradient(90deg, #8B5CF6, #EC4899)", color: "#fff", fontSize: 12, padding: "12px 16px", justifyContent: "center" }}
+                                            style={{ gridColumn: "1 / -1", background: "#6E38F7", color: "#fff", fontSize: 12, padding: "12px 16px", justifyContent: "center" }}
                                         >
                                             Copiar al Portapapeles 📋
                                         </button>
@@ -6278,16 +6510,16 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                 {activeTab === 'objections' && (
                     <div style={{ width: "100%" }} className="anim-in">
                         <div style={{ marginBottom: 24 }}>
-                            <button onClick={() => setTutorialVideoOpen('https://www.loom.com/embed/e13dd66b16104cf9973c8d10c772dbb8')} style={{ cursor: 'pointer', border: 'none', display: 'inline-flex', alignItems: 'center', gap: 8, background: 'rgba(139, 92, 246, 0.1)', color: '#8B5CF6', padding: '8px 16px', borderRadius: 8, fontSize: 12, fontWeight: 800, textDecoration: 'none' }}>
+                            <button onClick={() => setTutorialVideoOpen('https://www.loom.com/embed/e13dd66b16104cf9973c8d10c772dbb8')} style={{ cursor: 'pointer', border: 'none', display: 'inline-flex', alignItems: 'center', gap: 8, background: 'rgba(110, 56, 247, 0.1)', color: '#6E38F7', padding: '8px 16px', borderRadius: 8, fontSize: 12, fontWeight: 800, textDecoration: 'none' }}>
                                 <PlayCircle size={16} /> Ir a video tutorial de esta sección
                             </button>
                         </div>
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 32, gap: 24 }}>
                             <div style={{ flex: 1 }}>
                                 <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 8, display: "flex", alignItems: "center", gap: 12 }}>
-                                    <ShieldOff size={28} color="#EF4444" /> Destructor de Objeciones
+                                    <ShieldOff size={28} color="#FF6B70" /> Destructor de Objeciones
                                 </h1>
-                                <p style={{ color: "#9CA3AF" }}>Convierte el "No" en un "Sí" automático con scripts de persuasión avanzada.</p>
+                                <p style={{ color: "#A6A8B6" }}>Convierte el "No" en un "Sí" automático con scripts de persuasión avanzada.</p>
                             </div>
                         </div>
 
@@ -6295,20 +6527,20 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                             <div className="glass-card" style={{ padding: 40 }}>
                                 <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
                                     <div>
-                                        <label style={{ display: "block", fontSize: 11, fontWeight: 900, color: "#EF4444", marginBottom: 12, textTransform: "uppercase" }}>Nombre del Producto / Servicio</label>
+                                        <label style={{ display: "block", fontSize: 11, fontWeight: 900, color: "#FF6B70", marginBottom: 12, textTransform: "uppercase" }}>Nombre del Producto / Servicio</label>
                                         <input className="input-field" placeholder="Ej: Curso de Facebook Ads, Suplemento de Magnesio..." value={objectionProductName} onChange={(e) => setObjectionProductName(e.target.value)} />
                                     </div>
                                     <div>
-                                        <label style={{ display: "block", fontSize: 11, fontWeight: 900, color: "#EF4444", marginBottom: 12, textTransform: "uppercase" }}>Público Objetivo (Opcional)</label>
+                                        <label style={{ display: "block", fontSize: 11, fontWeight: 900, color: "#FF6B70", marginBottom: 12, textTransform: "uppercase" }}>Público Objetivo (Opcional)</label>
                                         <input className="input-field" placeholder="Ej: Dueños de agencia, Personas con insomnio..." value={objectionTargetAudience} onChange={(e) => setObjectionTargetAudience(e.target.value)} />
                                     </div>
                                     <div>
-                                        <label style={{ display: "block", fontSize: 11, fontWeight: 900, color: "#EF4444", marginBottom: 12, textTransform: "uppercase" }}>Objeciones Específicas (Opcional)</label>
+                                        <label style={{ display: "block", fontSize: 11, fontWeight: 900, color: "#FF6B70", marginBottom: 12, textTransform: "uppercase" }}>Objeciones Específicas (Opcional)</label>
                                         <textarea className="input-field" placeholder="Ej: Está muy caro, No tengo tiempo, No confío..." style={{ height: 100 }} value={manualObjections} onChange={(e) => setManualObjections(e.target.value)} />
                                     </div>
                                     <button
                                         className="btn-primary"
-                                        style={{ width: "100%", justifyContent: "center", height: 60, fontSize: 18, background: "#EF4444" }}
+                                        style={{ width: "100%", justifyContent: "center", height: 60, fontSize: 18, background: "#FF6B70" }}
                                         onClick={handleObjections}
                                         disabled={isObjectionLoading}
                                     >
@@ -6320,30 +6552,30 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                             <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
                                 {!objectionResults && !isObjectionLoading && (
                                     <div className="glass-card" style={{ padding: 60, textAlign: "center", opacity: 0.5 }}>
-                                        <ShieldCheck size={64} style={{ margin: "0 auto 24px", color: "#EF4444" }} />
+                                        <ShieldCheck size={64} style={{ margin: "0 auto 24px", color: "#FF6B70" }} />
                                         <h3 style={{ fontSize: 20, fontWeight: 800 }}>Esperando Acción</h3>
                                         <p>Completa los datos de la izquierda para generar los scripts destructores.</p>
                                     </div>
                                 )}
                                 {isObjectionLoading && (
                                     <div className="glass-card" style={{ padding: 60, textAlign: "center" }}>
-                                        <Loader2 size={48} className="animate-spin" style={{ margin: "0 auto 24px", color: "#EF4444" }} />
+                                        <Loader2 size={48} className="animate-spin" style={{ margin: "0 auto 24px", color: "#FF6B70" }} />
                                         <h3 style={{ fontSize: 20, fontWeight: 800 }}>Analizando Psicología...</h3>
                                         <p>Buscando grietas en las dudas de tus clientes...</p>
                                     </div>
                                 )}
                                 {objectionResults && objectionResults.map((item, idx) => (
-                                    <div key={idx} className="glass-card anim-in" style={{ padding: 32, borderLeft: "4px solid #EF4444" }}>
+                                    <div key={idx} className="glass-card anim-in" style={{ padding: 32, borderLeft: "4px solid #FF6B70" }}>
                                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "start", marginBottom: 16 }}>
                                             <h3 style={{ fontSize: 18, fontWeight: 900 }}>{item.objection}</h3>
-                                            <div style={{ background: "rgba(239, 68, 68, 0.1)", color: "#EF4444", padding: "4px 12px", borderRadius: 100, fontSize: 10, fontWeight: 900 }}>{item.psychology}</div>
+                                            <div style={{ background: "rgba(239, 68, 68, 0.1)", color: "#FF6B70", padding: "4px 12px", borderRadius: 100, fontSize: 10, fontWeight: 900 }}>{item.psychology}</div>
                                         </div>
                                         <div style={{ marginBottom: 20 }}>
-                                            <p style={{ fontSize: 11, color: "#9CA3AF", marginBottom: 8, fontWeight: 800, textTransform: "uppercase" }}>El Miedo Oculto</p>
+                                            <p style={{ fontSize: 11, color: "#A6A8B6", marginBottom: 8, fontWeight: 800, textTransform: "uppercase" }}>El Miedo Oculto</p>
                                             <p style={{ fontSize: 14, color: "#D1D5DB", fontStyle: "italic" }}>"{item.hiddenFear}"</p>
                                         </div>
                                         <div style={{ background: "rgba(255,255,255,0.02)", padding: 20, borderRadius: 16, border: "1px solid rgba(255,255,255,0.05)" }}>
-                                            <p style={{ fontSize: 11, color: "#EF4444", marginBottom: 8, fontWeight: 900, textTransform: "uppercase" }}>Script Destructor</p>
+                                            <p style={{ fontSize: 11, color: "#FF6B70", marginBottom: 8, fontWeight: 900, textTransform: "uppercase" }}>Script Destructor</p>
                                             <p style={{ fontSize: 15, color: "#fff", lineHeight: 1.6, fontWeight: 500 }}>{item.script}</p>
                                         </div>
                                     </div>
@@ -6358,9 +6590,9 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 32, gap: 24 }}>
                             <div style={{ flex: 1 }}>
                                 <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 8, display: "flex", alignItems: "center", gap: 12 }}>
-                                    <TrendingUp size={28} color="#10B981" /> Buscar Ángulos
+                                    <TrendingUp size={28} color="#3DD68C" /> Buscar Ángulos
                                 </h1>
-                                <p style={{ color: "#9CA3AF" }}>Encuentra ángulos de venta ganadores para tu producto. Puntajes estimados por IA.</p>
+                                <p style={{ color: "#A6A8B6" }}>Encuentra ángulos de venta ganadores para tu producto. Puntajes estimados por IA.</p>
                             </div>
                         </div>
 
@@ -6368,38 +6600,38 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                             <div className="glass-card" style={{ padding: 40 }}>
                                 <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
                                     <div>
-                                        <label style={{ display: "block", fontSize: 11, fontWeight: 900, color: "#10B981", marginBottom: 12, textTransform: "uppercase" }}>Producto</label>
+                                        <label style={{ display: "block", fontSize: 11, fontWeight: 900, color: "#3DD68C", marginBottom: 12, textTransform: "uppercase" }}>Producto</label>
                                         <input className="input-field" placeholder="Ej: Gomitas de magnesio para dormir" value={angleName} onChange={(e) => setAngleName(e.target.value)} />
                                     </div>
                                     <div>
-                                        <label style={{ display: "block", fontSize: 11, fontWeight: 900, color: "#10B981", marginBottom: 12, textTransform: "uppercase" }}>¿Qué es y para quién? (opcional)</label>
+                                        <label style={{ display: "block", fontSize: 11, fontWeight: 900, color: "#3DD68C", marginBottom: 12, textTransform: "uppercase" }}>¿Qué es y para quién? (opcional)</label>
                                         <textarea className="input-field" placeholder="Datos reales del producto..." style={{ height: 100 }} value={angleDescription} onChange={(e) => setAngleDescription(e.target.value)} />
                                     </div>
                                     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
                                         <div>
-                                            <label style={{ display: "block", fontSize: 11, fontWeight: 900, color: "#10B981", marginBottom: 12, textTransform: "uppercase" }}>País</label>
+                                            <label style={{ display: "block", fontSize: 11, fontWeight: 900, color: "#3DD68C", marginBottom: 12, textTransform: "uppercase" }}>País</label>
                                             <select className="input-field" value={angleCountry} onChange={(e) => setAngleCountry(e.target.value)}>
                                                 {["Colombia", "México", "Perú", "Chile", "Ecuador", "Argentina", "España", "Estados Unidos"].map(c => <option key={c} value={c}>{c}</option>)}
                                             </select>
                                         </div>
                                         <div>
-                                            <label style={{ display: "block", fontSize: 11, fontWeight: 900, color: "#10B981", marginBottom: 12, textTransform: "uppercase" }}>Cantidad</label>
+                                            <label style={{ display: "block", fontSize: 11, fontWeight: 900, color: "#3DD68C", marginBottom: 12, textTransform: "uppercase" }}>Cantidad</label>
                                             <select className="input-field" value={angleCount} onChange={(e) => setAngleCount(Number(e.target.value))}>
                                                 <option value={20}>20</option><option value={12}>12</option><option value={8}>8</option>
                                             </select>
                                         </div>
                                     </div>
                                     <div>
-                                        <label style={{ display: "block", fontSize: 11, fontWeight: 900, color: "#10B981", marginBottom: 12, textTransform: "uppercase" }}>Foto del producto (opcional)</label>
+                                        <label style={{ display: "block", fontSize: 11, fontWeight: 900, color: "#3DD68C", marginBottom: 12, textTransform: "uppercase" }}>Foto del producto (opcional)</label>
                                         <div style={{ border: "2px dashed rgba(255,255,255,0.1)", borderRadius: 16, height: 100, position: "relative", overflow: "hidden" }}>
                                             <input type="file" accept="image/*" onChange={(e) => { const f = e.target.files?.[0]; if (f) { const r = new FileReader(); r.onload = () => setAngleImage(r.result as string); r.readAsDataURL(f); } }} style={{ position: "absolute", inset: 0, opacity: 0, cursor: "pointer", zIndex: 10 }} />
                                             {angleImage ? <img src={angleImage} style={{ width: "100%", height: "100%", objectFit: "contain" }} /> : <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%", opacity: 0.3 }}><UploadCloud /></div>}
                                         </div>
                                     </div>
-                                    <button className="btn-primary" style={{ width: "100%", justifyContent: "center", height: 60, fontSize: 18, background: "#10B981" }} onClick={handleSearchAngles} disabled={isAngleLoading}>
+                                    <button className="btn-primary" style={{ width: "100%", justifyContent: "center", height: 60, fontSize: 18, background: "#3DD68C" }} onClick={handleSearchAngles} disabled={isAngleLoading}>
                                         {isAngleLoading ? <Loader2 className="animate-spin" /> : <><TrendingUp /> BUSCAR ÁNGULOS</>}
                                     </button>
-                                    <p style={{ fontSize: 11, color: "#6B7280" }}>Los puntajes son una estimación de IA (no miden anuncios reales en Meta Ad Library todavía).</p>
+                                    <p style={{ fontSize: 11, color: "#8B8E9C" }}>Los puntajes son una estimación de IA (no miden anuncios reales en Meta Ad Library todavía).</p>
                                 </div>
                             </div>
 
@@ -6408,8 +6640,8 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                 <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                                     {angleHistory.length > 0 ? angleHistory.map(item => (
                                         <div key={item.id} onClick={() => { setAngleResults(item.angles); setAngleName(item.name); setAngleDescription(item.description); setAngleCountry(item.country); }} className="home-proj-row" style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.05)" }}>
-                                            <div style={{ flex: 1 }}><div style={{ fontWeight: 800 }}>{item.name}</div><div style={{ fontSize: 11, color: "#4B5563" }}>{item.date}</div></div>
-                                            <ChevronRight size={18} color="#4B5563" />
+                                            <div style={{ flex: 1 }}><div style={{ fontWeight: 800 }}>{item.name}</div><div style={{ fontSize: 11, color: "#6B6E7B" }}>{item.date}</div></div>
+                                            <ChevronRight size={18} color="#6B6E7B" />
                                         </div>
                                     )) : <div style={{ textAlign: "center", opacity: 0.3, marginTop: 60 }}><TrendingUp size={48} style={{ margin: "0 auto 16px" }} /><p>Aún no has buscado ángulos</p></div>}
                                 </div>
@@ -6424,21 +6656,21 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                         <div key={i} className="glass-card anim-in" style={{ padding: 24 }}>
                                             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "start", marginBottom: 10 }}>
                                                 <h3 style={{ fontSize: 16, fontWeight: 900 }}>{a.name}</h3>
-                                                <div style={{ background: "rgba(16,185,129,0.1)", color: "#10B981", padding: "4px 10px", borderRadius: 100, fontSize: 12, fontWeight: 900 }}>{a.total}/100</div>
+                                                <div style={{ background: "rgba(16,185,129,0.1)", color: "#3DD68C", padding: "4px 10px", borderRadius: 100, fontSize: 12, fontWeight: 900 }}>{a.total}/100</div>
                                             </div>
                                             <p style={{ fontSize: 13, color: "#D1D5DB", fontStyle: "italic", marginBottom: 10 }}>"{a.hook}"</p>
-                                            <p style={{ fontSize: 11, color: "#9CA3AF", marginBottom: 14 }}><b>Público:</b> {a.audience} · <b>Dolor:</b> {a.pain}</p>
+                                            <p style={{ fontSize: 11, color: "#A6A8B6", marginBottom: 14 }}><b>Público:</b> {a.audience} · <b>Dolor:</b> {a.pain}</p>
                                             <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 16 }}>
                                                 {[["Impulso", a.impulso], ["Necesidad", a.necesidad], ["Tamaño público", a.tamanoPublico], ["Facilidad Meta", a.facilidadMeta]].map(([label, v]: any) => (
                                                     <div key={label} style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                                                        <span style={{ fontSize: 10, color: "#6B7280", width: 100 }}>{label}</span>
-                                                        <div style={{ flex: 1, height: 6, background: "rgba(255,255,255,0.05)", borderRadius: 3 }}><div style={{ width: `${v}%`, height: "100%", background: "#10B981", borderRadius: 3 }} /></div>
+                                                        <span style={{ fontSize: 10, color: "#8B8E9C", width: 100 }}>{label}</span>
+                                                        <div style={{ flex: 1, height: 6, background: "rgba(255,255,255,0.05)", borderRadius: 3 }}><div style={{ width: `${v}%`, height: "100%", background: "#3DD68C", borderRadius: 3 }} /></div>
                                                         <span style={{ fontSize: 10, fontWeight: 800, width: 24 }}>{v}</span>
                                                     </div>
                                                 ))}
                                             </div>
-                                            <div style={{ fontSize: 10, color: "#6B7280", marginBottom: 12 }}>Estimado por IA</div>
-                                            <button className="btn-primary" style={{ width: "100%", justifyContent: "center", background: "rgba(255,255,255,0.05)", border: "1px solid #10B981", color: "#10B981" }} onClick={() => handleUseAngle(a)}>Usar este ángulo</button>
+                                            <div style={{ fontSize: 10, color: "#8B8E9C", marginBottom: 12 }}>Estimado por IA</div>
+                                            <button className="btn-primary" style={{ width: "100%", justifyContent: "center", background: "rgba(255,255,255,0.05)", border: "1px solid #3DD68C", color: "#3DD68C" }} onClick={() => handleUseAngle(a)}>Usar este ángulo</button>
                                         </div>
                                     ))}
                                 </div>
@@ -6452,9 +6684,9 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 32, gap: 24 }}>
                             <div style={{ flex: 1 }}>
                                 <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 8, display: "flex", alignItems: "center", gap: 12 }}>
-                                    <Target size={28} color="#8B5CF6" /> Comparar Productos
+                                    <Target size={28} color="#A084FF" /> Comparar Productos
                                 </h1>
-                                <p style={{ color: "#9CA3AF" }}>Escribe de 2 a 5 productos y te digo cuál tiene más probabilidad de vender primero.</p>
+                                <p style={{ color: "#A6A8B6" }}>Escribe de 2 a 5 productos y te digo cuál tiene más probabilidad de vender primero.</p>
                             </div>
                         </div>
 
@@ -6463,24 +6695,24 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                 <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
                                     {compareRows.map((row, i) => (
                                         <div key={i} style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                                            <span style={{ fontSize: 11, fontWeight: 900, color: "#8B5CF6", width: 20 }}>{i + 1}</span>
+                                            <span style={{ fontSize: 11, fontWeight: 900, color: "#A084FF", width: 20 }}>{i + 1}</span>
                                             <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 6 }}>
                                                 <input className="input-field" placeholder={`Producto ${i + 1} (ej: corrector de postura)`} value={row.name} onChange={(e) => updateCompareRow(i, 'name', e.target.value)} />
                                                 <input className="input-field" placeholder="Precio o detalle (opcional)" value={row.description} onChange={(e) => updateCompareRow(i, 'description', e.target.value)} />
                                             </div>
-                                            {compareRows.length > 2 && <button onClick={() => removeCompareRow(i)} style={{ background: "none", border: "none", color: "#6B7280", cursor: "pointer" }}><X size={16} /></button>}
+                                            {compareRows.length > 2 && <button onClick={() => removeCompareRow(i)} style={{ background: "none", border: "none", color: "#8B8E9C", cursor: "pointer" }}><X size={16} /></button>}
                                         </div>
                                     ))}
                                     {compareRows.length < 5 && <button className="btn-primary" style={{ background: "rgba(255,255,255,0.05)", border: "1px dashed rgba(255,255,255,0.1)" }} onClick={addCompareRow}><Plus size={16} /> Agregar producto</button>}
                                     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginTop: 8 }}>
                                         <div>
-                                            <label style={{ display: "block", fontSize: 11, fontWeight: 900, color: "#8B5CF6", marginBottom: 12, textTransform: "uppercase" }}>País</label>
+                                            <label style={{ display: "block", fontSize: 11, fontWeight: 900, color: "#A084FF", marginBottom: 12, textTransform: "uppercase" }}>País</label>
                                             <select className="input-field" value={compareCountry} onChange={(e) => setCompareCountry(e.target.value)}>
                                                 {["Colombia", "México", "Perú", "Chile", "Ecuador", "Guatemala", "España"].map(c => <option key={c} value={c}>{c}</option>)}
                                             </select>
                                         </div>
                                         <div>
-                                            <label style={{ display: "block", fontSize: 11, fontWeight: 900, color: "#8B5CF6", marginBottom: 12, textTransform: "uppercase" }}>Modelo de venta</label>
+                                            <label style={{ display: "block", fontSize: 11, fontWeight: 900, color: "#A084FF", marginBottom: 12, textTransform: "uppercase" }}>Modelo de venta</label>
                                             <select className="input-field" value={compareSalesModel} onChange={(e) => setCompareSalesModel(e.target.value as any)}>
                                                 <option value="cod">Contraentrega</option><option value="online">Pago en línea</option>
                                             </select>
@@ -6489,7 +6721,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                     <button className="btn-primary" style={{ width: "100%", justifyContent: "center", height: 60, fontSize: 18 }} onClick={handleCompareProducts} disabled={isCompareLoading}>
                                         {isCompareLoading ? <Loader2 className="animate-spin" /> : <><Target /> COMPARAR PRODUCTOS</>}
                                     </button>
-                                    <p style={{ fontSize: 11, color: "#6B7280" }}>Los puntajes son una estimación de IA (no miden anuncios reales en Meta Ad Library todavía).</p>
+                                    <p style={{ fontSize: 11, color: "#8B8E9C" }}>Los puntajes son una estimación de IA (no miden anuncios reales en Meta Ad Library todavía).</p>
                                 </div>
                             </div>
                             <div className="glass-card" style={{ padding: 40, minHeight: 400 }}>
@@ -6497,8 +6729,8 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                 <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                                     {compareHistory.length > 0 ? compareHistory.map(item => (
                                         <div key={item.id} onClick={() => setCompareResults({ products: item.products, ganador: item.ganador, porQueGana: "" })} className="home-proj-row" style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.05)" }}>
-                                            <div style={{ flex: 1 }}><div style={{ fontWeight: 800 }}>{item.products.map((p: any) => p.name).join(" vs ")}</div><div style={{ fontSize: 11, color: "#4B5563" }}>{item.date} · Ganador: {item.ganador}</div></div>
-                                            <ChevronRight size={18} color="#4B5563" />
+                                            <div style={{ flex: 1 }}><div style={{ fontWeight: 800 }}>{item.products.map((p: any) => p.name).join(" vs ")}</div><div style={{ fontSize: 11, color: "#6B6E7B" }}>{item.date} · Ganador: {item.ganador}</div></div>
+                                            <ChevronRight size={18} color="#6B6E7B" />
                                         </div>
                                     )) : <div style={{ textAlign: "center", opacity: 0.3, marginTop: 60 }}><Target size={48} style={{ margin: "0 auto 16px" }} /><p>Aún no has comparado productos</p></div>}
                                 </div>
@@ -6507,29 +6739,29 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
 
                         {compareResults && (
                             <div style={{ marginTop: 40 }}>
-                                <div className="glass-card" style={{ padding: 24, marginBottom: 24, border: "2px solid #8B5CF6", display: "flex", alignItems: "center", gap: 16 }}>
-                                    <Award size={32} color="#8B5CF6" />
-                                    <div><div style={{ fontSize: 11, color: "#8B5CF6", fontWeight: 900, textTransform: "uppercase" }}>Recomendado para lanzar primero</div><div style={{ fontSize: 20, fontWeight: 900 }}>{compareResults.ganador}</div>{compareResults.porQueGana && <div style={{ fontSize: 13, color: "#9CA3AF", marginTop: 4 }}>{compareResults.porQueGana}</div>}</div>
+                                <div className="glass-card" style={{ padding: 24, marginBottom: 24, border: "2px solid #6E38F7", display: "flex", alignItems: "center", gap: 16 }}>
+                                    <Award size={32} color="#A084FF" />
+                                    <div><div style={{ fontSize: 11, color: "#A084FF", fontWeight: 900, textTransform: "uppercase" }}>Recomendado para lanzar primero</div><div style={{ fontSize: 20, fontWeight: 900 }}>{compareResults.ganador}</div>{compareResults.porQueGana && <div style={{ fontSize: 13, color: "#A6A8B6", marginTop: 4 }}>{compareResults.porQueGana}</div>}</div>
                                 </div>
                                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: 20 }}>
                                     {compareResults.products.map((p, i) => (
-                                        <div key={i} className="glass-card" style={{ padding: 24, border: p.name === compareResults.ganador ? "2px solid #8B5CF6" : undefined }}>
+                                        <div key={i} className="glass-card" style={{ padding: 24, border: p.name === compareResults.ganador ? "2px solid #6E38F7" : undefined }}>
                                             <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 10 }}>
                                                 <h3 style={{ fontSize: 16, fontWeight: 900 }}>{p.name}</h3>
-                                                <div style={{ background: "rgba(139,92,246,0.1)", color: "#8B5CF6", padding: "4px 10px", borderRadius: 100, fontSize: 12, fontWeight: 900 }}>{p.puntajeFinal}/100</div>
+                                                <div style={{ background: "rgba(110, 56, 247,0.1)", color: "#A084FF", padding: "4px 10px", borderRadius: 100, fontSize: 12, fontWeight: 900 }}>{p.puntajeFinal}/100</div>
                                             </div>
-                                            {p.notas && <p style={{ fontSize: 12, color: "#9CA3AF", marginBottom: 12 }}>{p.notas}</p>}
+                                            {p.notas && <p style={{ fontSize: 12, color: "#A6A8B6", marginBottom: 12 }}>{p.notas}</p>}
                                             <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 12 }}>
                                                 {[["Impulsividad", p.impulsividad], ["Facilidad anuncio", p.facilidadAnuncio], ["Entrega estimada", p.entregaEstimada], ["Demanda estimada", p.demandaEstimada]].map(([label, v]: any) => (
                                                     <div key={label} style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                                                        <span style={{ fontSize: 10, color: "#6B7280", width: 110 }}>{label}</span>
-                                                        <div style={{ flex: 1, height: 6, background: "rgba(255,255,255,0.05)", borderRadius: 3 }}><div style={{ width: `${v}%`, height: "100%", background: "#8B5CF6", borderRadius: 3 }} /></div>
+                                                        <span style={{ fontSize: 10, color: "#8B8E9C", width: 110 }}>{label}</span>
+                                                        <div style={{ flex: 1, height: 6, background: "rgba(255,255,255,0.05)", borderRadius: 3 }}><div style={{ width: `${v}%`, height: "100%", background: "#6E38F7", borderRadius: 3 }} /></div>
                                                         <span style={{ fontSize: 10, fontWeight: 800, width: 24 }}>{v}</span>
                                                     </div>
                                                 ))}
                                             </div>
-                                            {p.angulosSugeridos?.length > 0 && <div style={{ fontSize: 11, color: "#9CA3AF" }}><b>Ángulos sugeridos:</b> {p.angulosSugeridos.join(", ")}</div>}
-                                            <div style={{ fontSize: 10, color: "#6B7280", marginTop: 10 }}>Estimado por IA</div>
+                                            {p.angulosSugeridos?.length > 0 && <div style={{ fontSize: 11, color: "#A6A8B6" }}><b>Ángulos sugeridos:</b> {p.angulosSugeridos.join(", ")}</div>}
+                                            <div style={{ fontSize: 10, color: "#8B8E9C", marginTop: 10 }}>Estimado por IA</div>
                                         </div>
                                     ))}
                                 </div>
@@ -6541,8 +6773,8 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                 {activeTab === 'paginas' && (
                     <div style={{ width: "100%" }} className="anim-in">
                         <div style={{ marginBottom: 20 }}>
-                            <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 8, display: "flex", alignItems: "center", gap: 12 }}><Globe size={28} color="#EC4899" /> Página de Producto</h1>
-                            <p style={{ color: "#9CA3AF" }}>Página de producto en 1 clic: foto + ángulo, 10 estructuras, packs, edición con IA y exportación a Shopify (tema .zip o sección).</p>
+                            <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 8, display: "flex", alignItems: "center", gap: 12 }}><Globe size={28} color="#A084FF" /> Página de Producto</h1>
+                            <p style={{ color: "#A6A8B6" }}>Página de producto en 1 clic: foto + ángulo, 10 estructuras, packs, edición con IA y exportación a Shopify (tema .zip o sección).</p>
                         </div>
                         <iframe
                             ref={pagesFrameRef}
@@ -6557,17 +6789,25 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                 {showProjectModal && (
                     <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.8)", backdropFilter: "blur(20px)", zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center" }}>
                         <div className="glass-card" style={{ maxWidth: 600, width: "100%", padding: 40, maxHeight: "90vh", overflowY: "auto" }}>
-                            <h2 style={{ fontSize: 24, fontWeight: 900, marginBottom: 32, textAlign: "center" }}>Configurar Marca</h2>
+                            <h2 style={{ fontSize: 24, fontWeight: 900, marginBottom: 8, textAlign: "center" }}>Nuevo producto</h2>
+                            <p style={{ textAlign: "center", color: "#A6A8B6", fontSize: 13, margin: "0 0 28px" }}>Se guarda dentro del proyecto <b style={{ color: "#fff" }}>{activeBusiness?.name}</b>.</p>
+                            {activeKit && (
+                                <div style={{ display: "flex", alignItems: "center", gap: 12, padding: 14, borderRadius: 14, background: "rgba(61,214,140,0.08)", border: "1px solid rgba(61,214,140,0.25)", marginBottom: 24 }}>
+                                    {activeKit.logo && <img src={activeKit.logo} alt="" style={{ width: 36, height: 36, objectFit: "contain", background: "#fff", borderRadius: 8 }} />}
+                                    <div style={{ flex: 1, fontSize: 13, color: "#D1D5DB" }}>Este producto usará el <b>kit de marca</b> del proyecto: logo, colores y tipografía {activeKit.headingFont}.</div>
+                                    <div style={{ display: "flex", gap: 4 }}>{[activeKit.colors.primary, activeKit.colors.secondary, activeKit.colors.accent].map((c, i) => <span key={i} style={{ width: 16, height: 16, borderRadius: 4, background: c }} />)}</div>
+                                </div>
+                            )}
                             <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
                                 <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                                    <label style={{ fontSize: 11, fontWeight: 900, color: "#4B5563", textTransform: "uppercase" }}>Datos de la Marca y Producto</label>
-                                    <input className="input-field" placeholder="Nombre del proyecto / marca..." value={projectNameInput} onChange={(e) => setProjectNameInput(e.target.value)} />
+                                    <label style={{ fontSize: 11, fontWeight: 900, color: "#6B6E7B", textTransform: "uppercase" }}>Datos del Producto</label>
+                                    <input className="input-field" placeholder="Nombre del producto o campaña..." value={projectNameInput} onChange={(e) => setProjectNameInput(e.target.value)} />
                                     <input className="input-field" placeholder="¿Qué producto es? (Ej: Abrigo de Invierno)" value={productNameInput} onChange={(e) => setProductNameInput(e.target.value)} />
                                     <input className="input-field" placeholder="Avatar / Público Ideal (Ej: Dueños de perros, Amantes de la moda...)" value={targetAudienceInput} onChange={(e) => setTargetAudienceInput(e.target.value)} />
                                 </div>
                                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
                                     <div>
-                                        <label style={{ display: "block", fontSize: 10, fontWeight: 900, color: "#4B5563", marginBottom: 8, textTransform: "uppercase" }}>Producto</label>
+                                        <label style={{ display: "block", fontSize: 10, fontWeight: 900, color: "#6B6E7B", marginBottom: 8, textTransform: "uppercase" }}>Producto</label>
                                         <div style={{ height: 100, border: "2px dashed rgba(255,255,255,0.05)", borderRadius: 12, position: "relative", overflow: "hidden", background: "rgba(255,255,255,0.02)" }}>
                                             <input type="file" accept="image/*" onChange={(e) => {
                                                 const file = e.target.files?.[0];
@@ -6584,8 +6824,8 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                             )}
                                         </div>
                                     </div>
-                                    <div>
-                                        <label style={{ display: "block", fontSize: 10, fontWeight: 900, color: "#4B5563", marginBottom: 8, textTransform: "uppercase" }}>Logo</label>
+                                    {!activeKit && <div>
+                                        <label style={{ display: "block", fontSize: 10, fontWeight: 900, color: "#6B6E7B", marginBottom: 8, textTransform: "uppercase" }}>Logo</label>
                                         <div style={{ height: 100, border: "2px dashed rgba(255,255,255,0.05)", borderRadius: 12, position: "relative", overflow: "hidden", background: "rgba(255,255,255,0.02)" }}>
                                             <input type="file" accept="image/*" onChange={(e) => {
                                                 const file = e.target.files?.[0];
@@ -6601,21 +6841,23 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                 <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", opacity: 0.2 }}><Plus size={20} /></div>
                                             )}
                                         </div>
-                                    </div>
+                                    </div>}
                                 </div>
+                                {!activeKit && <>
                                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
                                     <ColorPicker label="Primario" color={selectedPrimary} onChange={setSelectedPrimary} />
                                     <ColorPicker label="Secundario" color={selectedSecondary} onChange={setSelectedSecondary} />
                                 </div>
                                 <div>
-                                    <label style={{ display: "block", fontSize: 10, fontWeight: 900, color: "#4B5563", marginBottom: 8, textTransform: "uppercase" }}>Tipografía</label>
+                                    <label style={{ display: "block", fontSize: 10, fontWeight: 900, color: "#6B6E7B", marginBottom: 8, textTransform: "uppercase" }}>Tipografía</label>
                                     <select className="input-field" value={selectedFont} onChange={(e) => setSelectedFont(e.target.value)} style={{ fontFamily: selectedFont }}>
                                         {GOOGLE_FONTS.map(f => <option key={f} value={f} style={{ fontFamily: f }}>{f}</option>)}
                                     </select>
                                 </div>
+                                </>}
                                 <div style={{ display: "flex", gap: 16, marginTop: 12 }}>
-                                    <button onClick={() => setShowProjectModal(false)} style={{ flex: 1, padding: 16, borderRadius: 16, background: "rgba(255,255,255,0.05)", border: "none", color: "#6B7280", fontWeight: 900, cursor: "pointer" }}>CANCELAR</button>
-                                    <button onClick={createProject} className="btn-primary" style={{ flex: 2, justifyContent: "center", background: selectedPrimary }}>CREAR PROYECTO</button>
+                                    <button onClick={() => setShowProjectModal(false)} style={{ flex: 1, padding: 16, borderRadius: 16, background: "rgba(255,255,255,0.05)", border: "none", color: "#8B8E9C", fontWeight: 900, cursor: "pointer" }}>CANCELAR</button>
+                                    <button onClick={createProject} className="btn-primary" style={{ flex: 2, justifyContent: "center", background: activeKit?.colors.primary || selectedPrimary }}>CREAR PRODUCTO</button>
                                 </div>
                             </div>
                         </div>
@@ -6627,10 +6869,10 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                         <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.8)", backdropFilter: "blur(20px)", zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center" }}>
                             <div className="glass-card" style={{ maxWidth: 450, width: "100%", padding: 40 }}>
                                 <h2 style={{ fontSize: 24, fontWeight: 900, marginBottom: 12 }}>Configurar APIMart</h2>
-                                <p style={{ color: "#9CA3AF", fontSize: 13, marginBottom: 32 }}>Ingresa tu API Key de APIMart para activar la generación de creativos. Puedes crearla en{" "}<a href={APIMART_KEYS_URL} target="_blank" rel="noopener noreferrer" style={{ color: "#A78BFA" }}>apimart.ai/keys</a>.</p>
+                                <p style={{ color: "#A6A8B6", fontSize: 13, marginBottom: 32 }}>Ingresa tu API Key de APIMart para activar la generación de creativos. Puedes crearla en{" "}<a href={APIMART_KEYS_URL} target="_blank" rel="noopener noreferrer" style={{ color: "#A084FF" }}>apimart.ai/keys</a>.</p>
                                 <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
                                     <div>
-                                        <label style={{ fontSize: 11, fontWeight: 900, color: "#4B5563", marginBottom: 8, display: "block" }}>TU API KEY DE APIMART</label>
+                                        <label style={{ fontSize: 11, fontWeight: 900, color: "#6B6E7B", marginBottom: 8, display: "block" }}>TU API KEY DE APIMART</label>
                                         <input type="password" className="input-field" placeholder="sk-..." value={tempApiKey} onChange={(e) => setTempApiKey(e.target.value)} />
                                     </div>
                                     <div style={{ display: "flex", gap: 16, marginTop: 12 }}>
@@ -6651,7 +6893,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
 
                 {
                     toast && (
-                        <div style={{ position: "fixed", bottom: 40, right: 40, background: toast.type === 'error' ? '#EF4444' : '#8B5CF6', color: '#fff', padding: "16px 32px", borderRadius: 16, fontWeight: 800, boxShadow: "0 10px 40px rgba(0,0,0,0.5)", zIndex: 10000 }}>
+                        <div style={{ position: "fixed", bottom: 40, right: 40, background: toast.type === 'error' ? '#FF6B70' : '#6E38F7', color: '#fff', padding: "16px 32px", borderRadius: 16, fontWeight: 800, boxShadow: "0 10px 40px rgba(0,0,0,0.5)", zIndex: 10000 }}>
                             {toast.msg}
                         </div>
                     )

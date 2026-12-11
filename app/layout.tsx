@@ -1,33 +1,38 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { Inter, Outfit } from "next/font/google";
 import "./globals.css";
 
-const inter = Inter({ subsets: ["latin"], display: "swap" });
+// Manual de marca ClickAds: Outfit para titulares (600/700/800), Inter para interfaz y texto (400/500/600).
+const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--font-inter" });
+const outfit = Outfit({ subsets: ["latin"], display: "swap", weight: ["600", "700", "800", "900"], variable: "--font-outfit" });
 
 export const viewport: Viewport = {
-    themeColor: "#030303",
+    themeColor: "#0C0D11",
     width: "device-width",
     initialScale: 1,
     maximumScale: 1,
 };
 
+const title = "ClickAds · Del producto al anuncio en un clic";
+const description = "Crea anuncios que venden para tu ecommerce en minutos, sin depender de un diseñador ni de una agencia. Creativos listos para Meta Ads y TikTok Ads.";
+
 export const metadata: Metadata = {
-    metadataBase: new URL("https://www.cienads.com"),
-    title: "100Ecom - Generador de Creativos IA",
-    description: "Crea cientos de creativos de alto impacto para tu eCommerce en segundos con IA. Optimiza tus campañas de Meta y TikTok Ads.",
-    keywords: ["Creativos IA", "Ecommerce", "Meta Ads", "TikTok Ads", "Generador de Anuncios"],
-    authors: [{ name: "AdsTools" }],
+    metadataBase: new URL("https://clickads.tech"),
+    title,
+    description,
+    keywords: ["Creativos IA", "Ecommerce", "Dropshipping", "Meta Ads", "TikTok Ads", "Generador de Anuncios"],
+    authors: [{ name: "ClickAds" }],
     openGraph: {
-        title: "100Ecom - Generador de Creativos IA",
-        description: "Crea cientos de creativos de alto impacto para tu eCommerce en segundos con IA.",
-        url: "https://www.cienads.com",
-        siteName: "100Ecom",
+        title,
+        description,
+        url: "https://clickads.tech",
+        siteName: "ClickAds",
         images: [
             {
-                url: "/logo_favicon.png",
+                url: "/brand/isotipo-512.png",
                 width: 512,
                 height: 512,
-                alt: "100Ecom Logo",
+                alt: "ClickAds",
             },
         ],
         locale: "es_ES",
@@ -35,13 +40,16 @@ export const metadata: Metadata = {
     },
     twitter: {
         card: "summary_large_image",
-        title: "100Ecom - Generador de Creativos IA",
-        description: "Crea cientos de creativos de alto impacto para tu eCommerce en segundos con IA.",
-        images: ["/logo_favicon.png"],
+        title,
+        description,
+        images: ["/brand/isotipo-512.png"],
     },
     icons: {
-        icon: "/logo_favicon.png",
-        apple: "/logo_favicon.png",
+        icon: [
+            { url: "/brand/isotipo.svg", type: "image/svg+xml" },
+            { url: "/brand/isotipo-512.png", type: "image/png", sizes: "512x512" },
+        ],
+        apple: "/brand/apple-touch-icon.png",
     },
 };
 
@@ -51,8 +59,8 @@ export default function RootLayout({
     children: React.ReactNode;
 }>) {
     return (
-        <html lang="es" className={inter.className}>
-            <body style={{ backgroundColor: "#030303", color: "#fff" }}>{children}</body>
+        <html lang="es" className={`${inter.className} ${inter.variable} ${outfit.variable}`}>
+            <body style={{ backgroundColor: "#0C0D11", color: "#fff" }}>{children}</body>
         </html>
     );
 }

@@ -170,7 +170,7 @@ export default function LandingBuilder() {
     return (
         <div style={{ padding: "40px", maxWidth: "900px", margin: "0 auto", fontFamily: "'Inter', sans-serif", color: "#E5E7EB" }}>
             <div style={{ textAlign: "center", marginBottom: "40px" }}>
-                <p style={{ color: "#9CA3AF", fontSize: "16px" }}>Crea secciones de landing de alto rendimiento con IA. Selecciona una plantilla, sube tu producto y genera. Te quedan 2 de 3 secciones gratis.</p>
+                <p style={{ color: "#A6A8B6", fontSize: "16px" }}>Crea secciones de landing de alto rendimiento con IA. Selecciona una plantilla, sube tu producto y genera. Te quedan 2 de 3 secciones gratis.</p>
             </div>
 
             <div style={{ background: "#18181B", borderRadius: "16px", padding: "32px", border: "1px solid rgba(255,255,255,0.05)", boxShadow: "0 10px 40px rgba(0,0,0,0.5)" }}>
@@ -178,12 +178,12 @@ export default function LandingBuilder() {
                 {!resultImage && (
                     <>
                         <div style={{ display: "flex", gap: "16px", marginBottom: "32px" }}>
-                            <div style={{ width: "40px", height: "40px", borderRadius: "10px", background: "rgba(239, 68, 68, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#F87171" }}>
+                            <div style={{ width: "40px", height: "40px", borderRadius: "10px", background: "rgba(239, 68, 68, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#FF6B70" }}>
                                 <Sparkles size={20} />
                             </div>
                             <div>
                                 <h2 style={{ margin: 0, fontSize: "20px", fontWeight: 600, color: "#fff" }}>Generar Sección de Landing</h2>
-                                <p style={{ margin: 0, color: "#9CA3AF", fontSize: "14px", marginTop: "4px" }}>Selecciona una plantilla de referencia y sube de 1 a 3 fotos de tu producto.</p>
+                                <p style={{ margin: 0, color: "#A6A8B6", fontSize: "14px", marginTop: "4px" }}>Selecciona una plantilla de referencia y sube de 1 a 3 fotos de tu producto.</p>
                             </div>
                         </div>
 
@@ -193,7 +193,7 @@ export default function LandingBuilder() {
                             <div>
                                 <div style={{ textAlign: "center", marginBottom: "12px" }}>
                                     <div style={{ fontSize: "14px", fontWeight: 500, color: "#fff" }}>Fotos del Producto</div>
-                                    <div style={{ fontSize: "12px", color: "#6B7280" }}>(agrega de 1 a 3 fotos de tu producto)</div>
+                                    <div style={{ fontSize: "12px", color: "#8B8E9C" }}>(agrega de 1 a 3 fotos de tu producto)</div>
                                 </div>
                                 <div style={{ display: "flex", gap: "12px", justifyContent: "center" }}>
                                     {images.map((img, idx) => (
@@ -225,8 +225,8 @@ export default function LandingBuilder() {
                                                 </>
                                             ) : (
                                                 <>
-                                                    <Plus size={20} color="#6B7280" style={{ marginBottom: "8px" }} />
-                                                    <span style={{ fontSize: "12px", color: "#6B7280" }}>Imagen {idx + 1}</span>
+                                                    <Plus size={20} color="#8B8E9C" style={{ marginBottom: "8px" }} />
+                                                    <span style={{ fontSize: "12px", color: "#8B8E9C" }}>Imagen {idx + 1}</span>
                                                 </>
                                             )}
                                             <input type="file" ref={fileInputRefs[idx]} onChange={(e) => handleImageUpload(idx, e)} style={{ display: "none" }} accept="image/*" />
@@ -239,13 +239,13 @@ export default function LandingBuilder() {
                             <div>
                                 <div style={{ textAlign: "center", marginBottom: "12px" }}>
                                     <div style={{ fontSize: "14px", fontWeight: 500, color: "#fff" }}>Plantilla</div>
-                                    <div style={{ fontSize: "12px", color: "#6B7280" }}>(selecciona de la galería)</div>
+                                    <div style={{ fontSize: "12px", color: "#8B8E9C" }}>(selecciona de la galería)</div>
                                 </div>
                                 <div
                                     onClick={() => setIsModalOpen(true)}
                                     style={{
                                         background: "rgba(239, 68, 68, 0.05)",
-                                        border: "1px solid #EF4444",
+                                        border: "1px solid #FF6B70",
                                         borderRadius: "12px",
                                         height: "130px",
                                         display: "flex",
@@ -266,11 +266,11 @@ export default function LandingBuilder() {
                                         </div>
                                     ) : (
                                         <>
-                                            <div style={{ width: "48px", height: "48px", borderRadius: "50%", background: "#EF4444", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: "12px" }}>
+                                            <div style={{ width: "48px", height: "48px", borderRadius: "50%", background: "#FF6B70", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: "12px" }}>
                                                 <ImageIcon size={24} color="#fff" />
                                             </div>
                                             <div style={{ fontSize: "14px", fontWeight: 600, color: "#fff", marginBottom: "2px" }}>Seleccionar Plantilla</div>
-                                            <div style={{ fontSize: "12px", color: "#9CA3AF" }}>de la Galería EcomMagic</div>
+                                            <div style={{ fontSize: "12px", color: "#A6A8B6" }}>de la Galería EcomMagic</div>
                                         </>
                                     )}
                                 </div>
@@ -285,12 +285,12 @@ export default function LandingBuilder() {
                                 </div>
                                 <div
                                     onClick={() => setIsSizeOpen(!isSizeOpen)}
-                                    style={{ background: "#18181B", border: isSizeOpen ? "1px solid #EF4444" : "1px solid rgba(255,255,255,0.1)", borderRadius: "8px", padding: "12px 16px", fontSize: "14px", color: "#fff", display: "flex", justifyContent: "space-between", alignItems: "center", cursor: "pointer" }}
+                                    style={{ background: "#18181B", border: isSizeOpen ? "1px solid #FF6B70" : "1px solid rgba(255,255,255,0.1)", borderRadius: "8px", padding: "12px 16px", fontSize: "14px", color: "#fff", display: "flex", justifyContent: "space-between", alignItems: "center", cursor: "pointer" }}
                                 >
                                     {outputSize}
-                                    <ChevronDown size={16} color="#9CA3AF" />
+                                    <ChevronDown size={16} color="#A6A8B6" />
                                 </div>
-                                <div style={{ fontSize: "12px", color: "#6B7280", marginTop: "8px" }}>
+                                <div style={{ fontSize: "12px", color: "#8B8E9C", marginTop: "8px" }}>
                                     {outputSize.includes("(") ? outputSize.split("(")[1].replace(")", " px") : ""}
                                 </div>
 
@@ -319,7 +319,7 @@ export default function LandingBuilder() {
                                 </div>
                                 <div style={{ background: "#18181B", border: "1px solid rgba(255,255,255,0.1)", borderRadius: "8px", padding: "12px 16px", fontSize: "14px", color: "#fff", display: "flex", justifyContent: "space-between", alignItems: "center", cursor: "pointer" }}>
                                     {language}
-                                    <ChevronDown size={16} color="#9CA3AF" />
+                                    <ChevronDown size={16} color="#A6A8B6" />
                                 </div>
                             </div>
                         </div>
@@ -350,7 +350,7 @@ export default function LandingBuilder() {
                             {isGenerating ? <Loader2 className="animate-spin" size={18} /> : <Sparkles size={18} />}
                             {isGenerating ? "Generando Magia..." : "Generar Sección"}
                         </button>
-                        <div style={{ textAlign: "center", marginTop: "16px", fontSize: "13px", color: "#6B7280" }}>
+                        <div style={{ textAlign: "center", marginTop: "16px", fontSize: "13px", color: "#8B8E9C" }}>
                             2 de 3 secciones utilizadas este per...
                         </div>
                     </>
@@ -368,7 +368,7 @@ export default function LandingBuilder() {
                                 style={{
                                     flex: 1,
                                     padding: "16px",
-                                    background: "#EF4444",
+                                    background: "#FF6B70",
                                     color: "#fff",
                                     border: "none",
                                     borderRadius: "8px",
@@ -382,7 +382,7 @@ export default function LandingBuilder() {
                                     transition: "background 0.2s"
                                 }}
                                 onMouseEnter={(e) => e.currentTarget.style.background = "#DC2626"}
-                                onMouseLeave={(e) => e.currentTarget.style.background = "#EF4444"}
+                                onMouseLeave={(e) => e.currentTarget.style.background = "#FF6B70"}
                             >
                                 <Download size={18} /> Descargar Sección
                             </button>
@@ -425,7 +425,7 @@ export default function LandingBuilder() {
                                 </div>
                                 <h3 style={{ margin: 0, color: "#fff", fontSize: "18px", fontWeight: 600 }}>Galería de Diseños</h3>
                             </div>
-                            <button onClick={() => setIsModalOpen(false)} style={{ background: "transparent", border: "none", color: "#9CA3AF", cursor: "pointer", padding: "4px" }}>
+                            <button onClick={() => setIsModalOpen(false)} style={{ background: "transparent", border: "none", color: "#A6A8B6", cursor: "pointer", padding: "4px" }}>
                                 <X size={20} />
                             </button>
                         </div>
@@ -439,8 +439,8 @@ export default function LandingBuilder() {
                                     style={{
                                         padding: "8px 16px",
                                         borderRadius: "100px",
-                                        background: activeCategory === cat ? "#EF4444" : "transparent",
-                                        color: activeCategory === cat ? "#fff" : "#9CA3AF",
+                                        background: activeCategory === cat ? "#FF6B70" : "transparent",
+                                        color: activeCategory === cat ? "#fff" : "#A6A8B6",
                                         fontSize: "14px",
                                         fontWeight: 500,
                                         cursor: "pointer",
@@ -466,7 +466,7 @@ export default function LandingBuilder() {
                                         backgroundSize: "cover",
                                         backgroundPosition: "center",
                                         cursor: "pointer",
-                                        border: selectedTemplate?.id === tpl.id ? "3px solid #EF4444" : "3px solid transparent",
+                                        border: selectedTemplate?.id === tpl.id ? "3px solid #FF6B70" : "3px solid transparent",
                                         display: "flex",
                                         alignItems: "flex-end",
                                         justifyContent: "center",
@@ -488,7 +488,7 @@ export default function LandingBuilder() {
                                     </div>
                                 </div>
                             )) : (
-                                <div style={{ gridColumn: "1 / -1", textAlign: "center", padding: "60px 0", color: "#6B7280" }}>
+                                <div style={{ gridColumn: "1 / -1", textAlign: "center", padding: "60px 0", color: "#8B8E9C" }}>
                                     No hay diseños disponibles en esta categoría.
                                 </div>
                             )}
@@ -496,7 +496,7 @@ export default function LandingBuilder() {
 
                         {/* Modal Footer */}
                         <div style={{ padding: "20px 24px", borderTop: "1px solid rgba(255,255,255,0.05)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                            <div style={{ color: "#9CA3AF", fontSize: "14px" }}>
+                            <div style={{ color: "#A6A8B6", fontSize: "14px" }}>
                                 Haz clic en un template para seleccionarlo
                             </div>
                             <div style={{ display: "flex", gap: "12px" }}>

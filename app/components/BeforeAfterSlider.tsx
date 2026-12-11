@@ -31,7 +31,7 @@ export default function BeforeAfterSlider({
     return (
         <div
             ref={containerRef}
-            style={{ position: "relative", userSelect: "none", cursor: "ew-resize", borderRadius: 24, overflow: "hidden", boxShadow: "0 0 60px rgba(139, 92, 246,0.2)", aspectRatio: "4/5" }}
+            style={{ position: "relative", userSelect: "none", cursor: "ew-resize", borderRadius: 24, overflow: "hidden", boxShadow: "0 0 60px rgba(110, 56, 247,0.2)", aspectRatio: "4/5" }}
             onMouseMove={e => dragging.current && updatePos(e.clientX)}
             onMouseDown={e => { dragging.current = true; updatePos(e.clientX); }}
             onMouseUp={() => (dragging.current = false)}
@@ -41,7 +41,7 @@ export default function BeforeAfterSlider({
         >
             <div style={{ position: "relative", width: "100%", height: "100%" }}>
                 <Image src={after} alt="Después" fill style={{ objectFit: "cover" }} />
-                <div style={{ position: "absolute", top: 16, right: 16, fontSize: 11, fontWeight: 900, letterSpacing: "0.1em", background: "rgba(139, 92, 246,0.85)", backdropFilter: "blur(6px)", color: "#fff", padding: "5px 12px", borderRadius: 100, zIndex: 10 }}>{afterLabel}</div>
+                <div style={{ position: "absolute", top: 16, right: 16, fontSize: 11, fontWeight: 900, letterSpacing: "0.1em", background: "rgba(110, 56, 247,0.85)", backdropFilter: "blur(6px)", color: "#fff", padding: "5px 12px", borderRadius: 100, zIndex: 10 }}>{afterLabel}</div>
             </div>
             <div style={{
                 position: "absolute", inset: 0,
@@ -49,7 +49,7 @@ export default function BeforeAfterSlider({
                 zIndex: 2,
             }}>
                 <Image src={before} alt="Antes" fill style={{ objectFit: "cover", filter: "saturate(0.55) brightness(0.82)" }} />
-                <div style={{ position: "absolute", top: 16, left: 16, fontSize: 11, fontWeight: 900, letterSpacing: "0.1em", background: "rgba(0,0,0,0.65)", backdropFilter: "blur(6px)", color: "#9CA3AF", padding: "5px 12px", borderRadius: 100, zIndex: 10 }}>{beforeLabel}</div>
+                <div style={{ position: "absolute", top: 16, left: 16, fontSize: 11, fontWeight: 900, letterSpacing: "0.1em", background: "rgba(0,0,0,0.65)", backdropFilter: "blur(6px)", color: "#A6A8B6", padding: "5px 12px", borderRadius: 100, zIndex: 10 }}>{beforeLabel}</div>
             </div>
             <div style={{
                 position: "absolute", top: 0, bottom: 0, left: `${pos}%`, width: 3, background: "#fff", boxShadow: "0 0 12px rgba(255,255,255,0.8)", transform: "translateX(-50%)", pointerEvents: "none", zIndex: 20,
