@@ -1899,7 +1899,7 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
             setCloudState("syncing");
             let merged = local;
             let state: CloudState = "error";
-            try { ({ merged, state } = await pullAndMerge(local)); } catch (e) { console.error(e); }
+            try { ({ merged, state } = await pullAndMerge(local, (user as any).id)); } catch (e) { console.error(e); }
             if (cancelled) return;
             if (!merged.length) {
                 // Primera vez: se crea un proyecto con lo que ya existía.
@@ -3679,7 +3679,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                 <div style={{ marginTop: "auto", display: "flex", flexDirection: "column", gap: 16 }}>
                     <button onClick={() => { setTempApiKey(apiKey); setShowApiModal(true); }} style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "#A6A8B6", padding: "12px 24px", borderRadius: 100, fontSize: 13, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}><Key size={14} /> Configuración API</button>
                     <button
-                        onClick={() => { localStorage.removeItem("clickads_user"); router.push("/login"); }}
+                        onClick={async () => { localStorage.removeItem("clickads_user"); try { await supabase.auth.signOut(); } catch { } router.push("/login"); }}
                         style={{ color: "#6B6E7B", background: "none", border: "none", fontSize: 13, fontWeight: 600, display: "flex", alignItems: "center", gap: 8, padding: "0 24px", cursor: "pointer", textAlign: "left" }}
                     >
                         <LogOut size={14} /> Cerrar Sesión

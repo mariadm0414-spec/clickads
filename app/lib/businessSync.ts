@@ -39,10 +39,14 @@ function classify(error: any): CloudState {
     return "error";
 }
 
+let expectedUserId: string | undefined;
+
+/** Hay sesión de Supabase y es del mismo usuario que entró a ClickAds. */
 export async function hasCloudSession(): Promise<boolean> {
     try {
         const { data } = await supabase.auth.getSession();
-        return !!data.session;
+        if (!data.session) return false;
+        return !expectedUserId || data.session.user.id === expectedUserId;
     } catch {
         return false;
     }
@@ -52,7 +56,8 @@ export async function hasCloudSession(): Promise<boolean> {
  * Trae los proyectos de la nube y los mezcla con los locales (gana el más
  * reciente por updatedAt). Sube los que solo existen en local.
  */
-export async function pullAndMerge(local: Business[]): Promise<{ merged: Business[]; state: CloudState }> {
+export async function pullAndMerge(local: Business[], userId?: string): Promise<{ merged: Business[]; state: CloudState }> {
+    expectedUserId = userId;
     if (!(await hasCloudSession())) return { merged: local, state: "no-session" };
     const { data, error } = await supabase.from("businesses").select("id,name,description,brand_kit,created_at,updated_at");
     if (error) return { merged: local, state: classify(error) };
