@@ -1583,7 +1583,19 @@ export default function Home() {
             <section style={{ padding: "120px 24px", background: "transparent", scrollMarginTop: "100px" }} id="precio" >
                 <div style={{ maxWidth: 1100, margin: "0 auto", textAlign: "center" }}>
                     <h2 style={{ fontSize: "clamp(32px, 5vw, 48px)", fontWeight: 900, marginBottom: 16 }}>Empieza a escalar tu Ecommerce hoy</h2>
-                    <p style={{ fontSize: 18, color: "#A6A8B6", marginBottom: 64 }}>Acceso inmediato a todas las herramientas. Sin contratos.</p>
+                    <p style={{ fontSize: 18, color: "#A6A8B6", marginBottom: 40 }}>Acceso inmediato a todas las herramientas. Sin contratos.</p>
+
+                    {/* Nota personal: por qué es pago único */}
+                    <div style={{ maxWidth: 700, margin: "0 auto 48px", textAlign: "left", background: "rgba(110, 56, 247, 0.08)", border: "1px solid rgba(110, 56, 247, 0.28)", borderRadius: 20, padding: isMobile ? 24 : 32 }}>
+                        <div style={{ fontSize: 12, fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", color: "#A084FF", marginBottom: 12 }}>Por qué es pago único</div>
+                        <p style={{ fontFamily: "var(--font-display)", fontSize: isMobile ? 22 : 26, fontWeight: 700, lineHeight: 1.25, color: "#fff", margin: "0 0 12px" }}>
+                            Estoy cansada de las suscripciones. Por eso ClickAds es <span style={{ color: "#A084FF" }}>pago único</span>.
+                        </p>
+                        <p style={{ fontSize: 16, lineHeight: 1.6, color: "#A6A8B6", margin: "0 0 16px" }}>
+                            Como tú, pago mes a mes por herramientas que a veces ni uso. No quería hacerte lo mismo: pagas una vez y ClickAds es tuyo para siempre, sin mensualidades. Una oferta así no la vas a volver a ver.
+                        </p>
+                        <div style={{ fontSize: 14, fontWeight: 600, color: "#fff" }}>— María, creadora de ClickAds</div>
+                    </div>
 
                     {/* Inclusion Breakdown List */}
                     <div style={{
