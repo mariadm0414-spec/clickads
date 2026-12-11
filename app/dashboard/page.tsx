@@ -3458,18 +3458,18 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                 </div>
                 <nav style={{ display: "flex", flexDirection: "column", gap: 6, flex: 1, overflowY: 'auto' }} className="custom-scrollbar">
                     <div className={`nav-item ${activeTab === 'home' ? 'active' : ''}`} onClick={() => { setActiveTab('home'); setActiveProjectId(null); }}><Home size={18} /> Inicio</div>
-                    <div className={`nav-item ${activeTab === 'generator' ? 'active' : ''}`} onClick={() => { setActiveTab('generator'); setActiveProjectId(null); }}><Sparkles size={18} /> Genera Creativos</div>
-                    <div className={`nav-item ${activeTab === 'ugc_generator' ? 'active' : ''}`} onClick={() => { setActiveTab('ugc_generator'); setActiveProjectId(null); }}><Sparkles size={18} /> UGC Image Generator <span style={{ fontSize: 9, background: "#8B5CF6", color: "#fff", padding: "2px 6px", borderRadius: 4, marginLeft: 8, fontWeight: 900 }}>HOT</span></div>
-                    <div className={`nav-item ${activeTab === 'wa_reviews' ? 'active' : ''}`} onClick={() => { setActiveTab('wa_reviews'); setActiveProjectId(null); }}><MessageSquare size={18} /> WhatsApp Reviews AI <span style={{ fontSize: 9, background: "#10B981", color: "#fff", padding: "2px 6px", borderRadius: 4, marginLeft: 8, fontWeight: 900 }}>NUEVO</span></div>
-                    <div className={`nav-item ${activeTab === 'review_photos' ? 'active' : ''}`} onClick={() => { setActiveTab('review_photos'); setActiveProjectId(null); }}><Award size={18} /> Fotos de Reseña <span style={{ fontSize: 9, background: "#F59E0B", color: "#fff", padding: "2px 6px", borderRadius: 4, marginLeft: 8, fontWeight: 900 }}>NUEVO</span></div>
+                    <div className={`nav-item ${activeTab === 'generator' ? 'active' : ''}`} onClick={() => { setActiveTab('generator'); setActiveProjectId(null); }}><Sparkles size={18} /> Genera Creativos <span style={{ fontSize: 9, background: "#6E38F7", color: "#fff", padding: "2px 6px", borderRadius: 4, marginLeft: 8, fontWeight: 900 }}>PRO</span></div>
+                    <div className={`nav-item ${activeTab === 'paginas' ? 'active' : ''}`} onClick={() => { setActiveTab('paginas'); setActiveProjectId(null); }}><Globe size={18} /> Página de Producto <span style={{ fontSize: 9, background: "#6E38F7", color: "#fff", padding: "2px 6px", borderRadius: 4, marginLeft: 8, fontWeight: 900 }}>PRO</span></div>
+                    <div className={`nav-item ${activeTab === 'ugc_generator' ? 'active' : ''}`} onClick={() => { setActiveTab('ugc_generator'); setActiveProjectId(null); }}><Sparkles size={18} /> UGC Image Generator</div>
+                    <div className={`nav-item ${activeTab === 'wa_reviews' ? 'active' : ''}`} onClick={() => { setActiveTab('wa_reviews'); setActiveProjectId(null); }}><MessageSquare size={18} /> WhatsApp Reviews AI</div>
+                    <div className={`nav-item ${activeTab === 'review_photos' ? 'active' : ''}`} onClick={() => { setActiveTab('review_photos'); setActiveProjectId(null); }}><Award size={18} /> Fotos de Reseña</div>
                     <div className={`nav-item ${activeTab === 'landing' ? 'active' : ''}`} onClick={() => { setActiveTab('landing'); setActiveProjectId(null); }}><Layout size={18} /> Generar Landing Page</div>
                     <div className={`nav-item ${activeTab === 'logo_generator' ? 'active' : ''}`} onClick={() => setActiveTab('logo_generator')}><Sparkles size={18} /> Generar Logo</div>
                     <div className={`nav-item ${activeTab === 'photo_studio' ? 'active' : ''}`} onClick={() => setActiveTab('photo_studio')}><Camera size={18} /> Photo Studio</div>
-                    <div className={`nav-item ${activeTab === 'research' ? 'active' : ''}`} onClick={() => setActiveTab('research')}><Search size={18} /> Investigación de Producto <span style={{ fontSize: 9, background: "#8B5CF6", color: "#fff", padding: "2px 6px", borderRadius: 4, marginLeft: 8, fontWeight: 900 }}>NUEVO</span></div>
-                    <div className={`nav-item ${activeTab === 'objections' ? 'active' : ''}`} onClick={() => setActiveTab('objections')}><ShieldOff size={18} /> Destructor de Objeciones <span style={{ fontSize: 9, background: "#EF4444", color: "#fff", padding: "2px 6px", borderRadius: 4, marginLeft: 8, fontWeight: 900 }}>PRO</span></div>
-                    <div className={`nav-item ${activeTab === 'angulos' ? 'active' : ''}`} onClick={() => { setActiveTab('angulos'); setActiveProjectId(null); }}><TrendingUp size={18} /> Buscar Ángulos <span style={{ fontSize: 9, background: "#10B981", color: "#fff", padding: "2px 6px", borderRadius: 4, marginLeft: 8, fontWeight: 900 }}>NUEVO</span></div>
-                    <div className={`nav-item ${activeTab === 'comparador' ? 'active' : ''}`} onClick={() => { setActiveTab('comparador'); setActiveProjectId(null); }}><Target size={18} /> Comparar Productos <span style={{ fontSize: 9, background: "#10B981", color: "#fff", padding: "2px 6px", borderRadius: 4, marginLeft: 8, fontWeight: 900 }}>NUEVO</span></div>
-                    <div className={`nav-item ${activeTab === 'paginas' ? 'active' : ''}`} onClick={() => { setActiveTab('paginas'); setActiveProjectId(null); }}><Globe size={18} /> Páginas de Producto <span style={{ fontSize: 9, background: "#EC4899", color: "#fff", padding: "2px 6px", borderRadius: 4, marginLeft: 8, fontWeight: 900 }}>NUEVO</span></div>
+                    <div className={`nav-item ${activeTab === 'research' ? 'active' : ''}`} onClick={() => setActiveTab('research')}><Search size={18} /> Investigación de Producto</div>
+                    <div className={`nav-item ${activeTab === 'objections' ? 'active' : ''}`} onClick={() => setActiveTab('objections')}><ShieldOff size={18} /> Destructor de Objeciones</div>
+                    <div className={`nav-item ${activeTab === 'angulos' ? 'active' : ''}`} onClick={() => { setActiveTab('angulos'); setActiveProjectId(null); }}><TrendingUp size={18} /> Buscar Ángulos</div>
+                    <div className={`nav-item ${activeTab === 'comparador' ? 'active' : ''}`} onClick={() => { setActiveTab('comparador'); setActiveProjectId(null); }}><Target size={18} /> Comparar Productos</div>
 
 
                     <div className={`nav-item ${activeTab === 'library' ? 'active' : ''}`} onClick={() => setActiveTab('library')}><Bookmark size={18} /> Mi Biblioteca</div>
@@ -3890,7 +3890,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                         </button>
                                                     ))}
                                                 </div>
-                                                <label style={{ display: "block", fontSize: 12, fontWeight: 800, color: activeProject?.primaryColor, margin: "20px 0 12px" }}>NUEVOS FORMATOS 2027 <span style={{ fontSize: 9, background: "#F59E0B", color: "#fff", padding: "2px 6px", borderRadius: 4, marginLeft: 6, fontWeight: 900 }}>NUEVO</span></label>
+                                                <label style={{ display: "block", fontSize: 12, fontWeight: 800, color: activeProject?.primaryColor, margin: "20px 0 12px" }}>NUEVOS FORMATOS 2027</label>
                                                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 12 }}>
                                                     {ANGULOS_2027.map(ang => (
                                                         <button
@@ -5657,7 +5657,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                 <div style={{ flex: 1 }}>
                                     <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 8, display: "flex", alignItems: "center", gap: 12 }}>
                                         <MessageSquare size={28} color="#10B981" /> WhatsApp Reviews AI
-                                        <span style={{ fontSize: 10, background: "#10B981", color: "#fff", padding: "2px 8px", borderRadius: 10, fontWeight: 900 }}>NUEVO</span>
+                                       
                                     </h1>
                                     <p style={{ color: "#9CA3AF", fontSize: 14, margin: 0 }}>
                                         Genera capturas de pantalla de WhatsApp hiperrealistas con reseñas de clientes para usar en anuncios, landing pages y redes sociales.
@@ -6541,7 +6541,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                 {activeTab === 'paginas' && (
                     <div style={{ width: "100%" }} className="anim-in">
                         <div style={{ marginBottom: 20 }}>
-                            <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 8, display: "flex", alignItems: "center", gap: 12 }}><Globe size={28} color="#EC4899" /> Páginas de Producto</h1>
+                            <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 8, display: "flex", alignItems: "center", gap: 12 }}><Globe size={28} color="#EC4899" /> Página de Producto</h1>
                             <p style={{ color: "#9CA3AF" }}>Página de producto en 1 clic: foto + ángulo, 10 estructuras, packs, edición con IA y exportación a Shopify (tema .zip o sección).</p>
                         </div>
                         <iframe
