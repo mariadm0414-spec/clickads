@@ -432,7 +432,7 @@ export default function Home() {
             </nav>
 
             {/* Hero: misma estructura que infoboost.digital (eyebrow, titular, bajada, CTA, demo, checks, mini FAQ) */}
-            <section className="hero-section" style={{ padding: isMobile ? "56px 20px 64px" : "72px 24px 96px", position: "relative", overflow: "hidden", background: "radial-gradient(ellipse 70% 50% at 50% 30%, rgba(110, 56, 247, 0.22), transparent 70%)" }}>
+            <section className="hero-section" style={{ padding: isMobile ? "56px 20px 32px" : "72px 24px 40px", position: "relative", overflow: "hidden", background: "radial-gradient(ellipse 70% 50% at 50% 30%, rgba(110, 56, 247, 0.22), transparent 70%)" }}>
                 <div style={{ maxWidth: 1000, margin: "0 auto", textAlign: "center", position: "relative", zIndex: 2 }}>
                     <div style={{ color: "#A084FF", fontSize: 12, fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 24 }}>
                         La fábrica de creativos con más usuarios en LATAM
@@ -505,7 +505,7 @@ export default function Home() {
                     {/* Stats Grid */}
                     <div style={{
                         maxWidth: 800,
-                        margin: "60px auto 40px",
+                        margin: "0 auto 40px",
                         display: "grid",
                         gridTemplateColumns: "repeat(3, 1fr)",
                         borderTop: "1px solid rgba(255, 255, 255, 0.08)",
