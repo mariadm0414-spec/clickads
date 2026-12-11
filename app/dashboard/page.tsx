@@ -2254,10 +2254,6 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
                 formatRef = { mimeType: blob.type || "image/jpeg", data: dataUrl.split(",")[1] || "" };
             } catch { formatRef = null; /* si falla, se genera solo con el texto del formato */ }
         }
-        const formatRefInstruction = formatRef
-            ? ` FORMAT REFERENCE IMAGE: The image provided right after the product${activeProject.logoPreview ? " and logo" : ""} is an EXAMPLE of the ad FORMAT "${formato2027?.titulo}". Replicate that same format (layout, composition, UI/screenshot style, type of photo and text placement) but with OUR product from the first image and new text about our product. NEVER copy the example's brand, logo, product, people or text.`
-            : "";
-
         let failedCount = 0;
         let lastErrorMessage: string | null = null;
 
@@ -2269,16 +2265,27 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
                     const priceOverlay = activeProject.adPrice ? ` RENDER PRICE TEXT PROMINENTLY: "${activeProject.adPrice}".` : "";
                     const ctaOverlay = activeProject.adCta ? ` RENDER CTA BUTTON OR TEXT PROMINENTLY: "${activeProject.adCta}".` : "";
                     const hookInstruction = hook ? ` GANCHO/HOOK OBLIGATORIO DEL MENSAJE (debe notarse en el titular/copy): ${hook.instruction}` : "";
-                    const finalPrompt = `Create a high quality commercial ad image. Professional photography style: ${adType.style}. AD CREATIVE OBJECTIVE: ${adType.goal(goalCtx)}.${hookInstruction} ${brandingContext} ${customContext} ${priceOverlay} ${ctaOverlay} DIMENSIONS: ${selectedOutputSize || '1:1'}.${formatRefInstruction} Variation ${index + 1}`;
+                    const formatPrompt = formato2027 && adType.id === formato2027.id
+                        ? `RECREATE THIS AD FORMAT: "${formato2027.titulo}".
+IMAGES PROVIDED: Image 1 = OUR PRODUCT (keep it exactly as it is: same packaging, label, shape and colors).${activeProject.logoPreview ? " Image 2 = our brand logo (use it only if the format shows a brand)." : ""}${formatRef ? " LAST IMAGE = FORMAT EXAMPLE." : ""}
+TASK: Create a NEW ad that copies the ${formatRef ? "FORMAT EXAMPLE" : "format described below"} as closely as possible: same composition and framing, same type of scene and background, same props, same UI elements (screens, chats, stories, comments), same typography style (handwritten, native app font, editorial serif, etc.), same text placement and amount of text, and the SAME LEVEL OF POLISH. If the example looks amateur, handmade or like a phone screenshot, the result MUST look exactly that amateur or like that screenshot. Only change: the example's product becomes OUR product, and the text becomes new text about OUR product. NEVER copy the example's brand, logo, product, people or words.
+FORMAT DETAILS: ${adType.goal(goalCtx)}
+VISUAL STYLE: ${adType.style}
+DO NOT turn it into a polished studio or lifestyle advertising photo unless the example is one. DO NOT add headlines, badges, buttons or decorations that the format does not have.
+PRODUCT: "${activeProject.productName || 'the product in image 1'}". TARGET AUDIENCE: "${activeProject.targetAudience || 'general'}".
+TEXT RULES: all visible text 100% in ${outputLang}, perfect spelling, exact product name, never render color codes or technical labels.${hookInstruction} ${customContext} ${priceOverlay} ${ctaOverlay} ASPECT RATIO: ${selectedOutputSize || '1:1'}. Variation ${index + 1}`
+                        : null;
+                    const finalPrompt = formatPrompt ?? `Create a high quality commercial ad image. Professional photography style: ${adType.style}. AD CREATIVE OBJECTIVE: ${adType.goal(goalCtx)}.${hookInstruction} ${brandingContext} ${customContext} ${priceOverlay} ${ctaOverlay} DIMENSIONS: ${selectedOutputSize || '1:1'}. Variation ${index + 1}`;
 
                     const reqParts: any[] = [{ inlineData: { mimeType, data: base64Data } }];
                     if (activeProject.logoPreview) {
                         reqParts.push({ inlineData: { mimeType: "image/png", data: activeProject.logoPreview.split(",")[1] || "" } });
                     }
-                    if (formatRef) {
-                        reqParts.push({ inlineData: formatRef });
-                    }
-                    if (activeProject.referencePreview) {
+                    // En los formatos 2027 la imagen de ejemplo del formato va al final y reemplaza
+                    // la referencia de estilo del usuario (si no, se contradicen).
+                    if (formatPrompt) {
+                        if (formatRef) reqParts.push({ inlineData: formatRef });
+                    } else if (activeProject.referencePreview) {
                         const refMime = activeProject.referencePreview.includes("image/png") ? "image/png" : "image/jpeg";
                         reqParts.push({ inlineData: { mimeType: refMime, data: activeProject.referencePreview.split(",")[1] || "" } });
                     }
