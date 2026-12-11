@@ -2267,13 +2267,15 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
                     const hookInstruction = hook ? ` GANCHO/HOOK OBLIGATORIO DEL MENSAJE (debe notarse en el titular/copy): ${hook.instruction}` : "";
                     const formatPrompt = formato2027 && adType.id === formato2027.id
                         ? `RECREATE THIS AD FORMAT: "${formato2027.titulo}".
+STRICT RULES (HIGHEST PRIORITY, OVERRIDE EVERYTHING ELSE): ${formato2027.reglas}
 IMAGES PROVIDED: Image 1 = OUR PRODUCT (keep it exactly as it is: same packaging, label, shape and colors).${activeProject.logoPreview ? " Image 2 = our brand logo (use it only if the format shows a brand)." : ""}${formatRef ? " LAST IMAGE = FORMAT EXAMPLE." : ""}
 TASK: Create a NEW ad that copies the ${formatRef ? "FORMAT EXAMPLE" : "format described below"} as closely as possible: same composition and framing, same type of scene and background, same props, same UI elements (screens, chats, stories, comments), same typography style (handwritten, native app font, editorial serif, etc.), same text placement and amount of text, and the SAME LEVEL OF POLISH. If the example looks amateur, handmade or like a phone screenshot, the result MUST look exactly that amateur or like that screenshot. Only change: the example's product becomes OUR product, and the text becomes new text about OUR product. NEVER copy the example's brand, logo, product, people or words.
 FORMAT DETAILS: ${adType.goal(goalCtx)}
 VISUAL STYLE: ${adType.style}
 DO NOT turn it into a polished studio or lifestyle advertising photo unless the example is one. DO NOT add headlines, badges, buttons or decorations that the format does not have.
-PRODUCT: "${activeProject.productName || 'the product in image 1'}". TARGET AUDIENCE: "${activeProject.targetAudience || 'general'}".
-TEXT RULES: all visible text 100% in ${outputLang}, perfect spelling, exact product name, never render color codes or technical labels.${hookInstruction} ${customContext} ${priceOverlay} ${ctaOverlay} ASPECT RATIO: ${selectedOutputSize || '1:1'}. Variation ${index + 1}`
+PRODUCT: "${activeProject.productName || 'the product in image 1'}". TARGET AUDIENCE (use it ONLY to write the text; NEVER draw the audience, their pets, their family or their lifestyle in the image): "${activeProject.targetAudience || 'general'}".
+TEXT RULES: all visible text 100% in ${outputLang}, perfect spelling, exact product name, never render color codes or technical labels.${hookInstruction} ${customContext} ${priceOverlay} ${ctaOverlay} ASPECT RATIO: ${selectedOutputSize || '1:1'}.
+REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                         : null;
                     const finalPrompt = formatPrompt ?? `Create a high quality commercial ad image. Professional photography style: ${adType.style}. AD CREATIVE OBJECTIVE: ${adType.goal(goalCtx)}.${hookInstruction} ${brandingContext} ${customContext} ${priceOverlay} ${ctaOverlay} DIMENSIONS: ${selectedOutputSize || '1:1'}. Variation ${index + 1}`;
 
