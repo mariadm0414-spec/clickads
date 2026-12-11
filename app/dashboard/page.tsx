@@ -2494,6 +2494,25 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
         const mimeType = activeProject.productPreview.includes("image/png") ? "image/png" : "image/jpeg";
         const imageUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image-preview:generateContent?key=${apiKey}`;
 
+        // Formatos nuevos 2027: se envía la imagen de ejemplo del formato como referencia visual.
+        const formato2027 = count === 1 ? ANGULOS_2027.find(a => a.id === singleAdType.id) : undefined;
+        let formatRef: { mimeType: string; data: string } | null = null;
+        if (formato2027) {
+            try {
+                const blob = await (await fetch(formato2027.referencia)).blob();
+                const dataUrl: string = await new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = () => resolve(reader.result as string);
+                    reader.onerror = reject;
+                    reader.readAsDataURL(blob);
+                });
+                formatRef = { mimeType: blob.type || "image/jpeg", data: dataUrl.split(",")[1] || "" };
+            } catch { formatRef = null; /* si falla, se genera solo con el texto del formato */ }
+        }
+        const formatRefInstruction = formatRef
+            ? ` FORMAT REFERENCE IMAGE: The image provided right after the product${activeProject.logoPreview ? " and logo" : ""} is an EXAMPLE of the ad FORMAT "${formato2027?.titulo}". Replicate that same format (layout, composition, UI/screenshot style, type of photo and text placement) but with OUR product from the first image and new text about our product. NEVER copy the example's brand, logo, product, people or text.`
+            : "";
+
         let failedCount = 0;
         let lastErrorMessage: string | null = null;
 
@@ -2505,11 +2524,14 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
                     const priceOverlay = activeProject.adPrice ? ` RENDER PRICE TEXT PROMINENTLY: "${activeProject.adPrice}".` : "";
                     const ctaOverlay = activeProject.adCta ? ` RENDER CTA BUTTON OR TEXT PROMINENTLY: "${activeProject.adCta}".` : "";
                     const hookInstruction = hook ? ` GANCHO/HOOK OBLIGATORIO DEL MENSAJE (debe notarse en el titular/copy): ${hook.instruction}` : "";
-                    const finalPrompt = `Create a high quality commercial ad image. Professional photography style: ${adType.style}. AD CREATIVE OBJECTIVE: ${adType.goal(goalCtx)}.${hookInstruction} ${brandingContext} ${customContext} ${priceOverlay} ${ctaOverlay} DIMENSIONS: ${selectedOutputSize || '1:1'}. Variation ${index + 1}`;
+                    const finalPrompt = `Create a high quality commercial ad image. Professional photography style: ${adType.style}. AD CREATIVE OBJECTIVE: ${adType.goal(goalCtx)}.${hookInstruction} ${brandingContext} ${customContext} ${priceOverlay} ${ctaOverlay} DIMENSIONS: ${selectedOutputSize || '1:1'}.${formatRefInstruction} Variation ${index + 1}`;
 
                     const reqParts: any[] = [{ inlineData: { mimeType, data: base64Data } }];
                     if (activeProject.logoPreview) {
                         reqParts.push({ inlineData: { mimeType: "image/png", data: activeProject.logoPreview.split(",")[1] || "" } });
+                    }
+                    if (formatRef) {
+                        reqParts.push({ inlineData: formatRef });
                     }
                     if (activeProject.referencePreview) {
                         const refMime = activeProject.referencePreview.includes("image/png") ? "image/png" : "image/jpeg";
@@ -4370,7 +4392,7 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
                                             </div>
 
                                             <div style={{ opacity: batchCount > 1 ? 0.4 : 1, pointerEvents: batchCount > 1 ? "none" : "auto", transition: "opacity 0.2s" }}>
-                                                <label style={{ display: "block", fontSize: 12, fontWeight: 800, color: activeProject?.primaryColor, marginBottom: 12 }}>ÁNGULO DE VENTA {batchCount > 1 ? "(se ignora en modo lote)" : ""}</label>
+                                                <label style={{ display: "block", fontSize: 12, fontWeight: 800, color: activeProject?.primaryColor, marginBottom: 12 }}>FORMATOS DE VENTA {batchCount > 1 ? "(se ignora en modo lote)" : ""}</label>
                                                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 12 }}>
                                                     {[
                                                         { id: "HERO", name: "Hero (Impactante)" },
@@ -4407,7 +4429,7 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
                                                         </button>
                                                     ))}
                                                 </div>
-                                                <label style={{ display: "block", fontSize: 12, fontWeight: 800, color: activeProject?.primaryColor, margin: "20px 0 12px" }}>ÁNGULOS NUEVOS 2027 <span style={{ fontSize: 9, background: "#F59E0B", color: "#fff", padding: "2px 6px", borderRadius: 4, marginLeft: 6, fontWeight: 900 }}>NUEVO</span></label>
+                                                <label style={{ display: "block", fontSize: 12, fontWeight: 800, color: activeProject?.primaryColor, margin: "20px 0 12px" }}>NUEVOS FORMATOS 2027 <span style={{ fontSize: 9, background: "#F59E0B", color: "#fff", padding: "2px 6px", borderRadius: 4, marginLeft: 6, fontWeight: 900 }}>NUEVO</span></label>
                                                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 12 }}>
                                                     {ANGULOS_2027.map(ang => (
                                                         <button
@@ -4433,11 +4455,15 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
                                                     const sel = ANGULOS_2027.find(a => a.id === selectedAngle);
                                                     if (!sel) return null;
                                                     return (
-                                                        <div style={{ padding: 14, borderRadius: 12, border: "1px solid rgba(245, 158, 11, 0.2)", background: "rgba(245, 158, 11, 0.05)", marginBottom: 12 }}>
-                                                            <div style={{ fontSize: 12, color: "#D1D5DB", lineHeight: 1.5 }}>{sel.descripcion}</div>
-                                                            {sel.estructura && (
-                                                                <div style={{ fontSize: 11, color: "#FCD34D", fontWeight: 700, marginTop: 8 }}>{sel.estructura.join(" → ")}</div>
-                                                            )}
+                                                        <div style={{ padding: 14, borderRadius: 12, border: "1px solid rgba(245, 158, 11, 0.2)", background: "rgba(245, 158, 11, 0.05)", marginBottom: 12, display: "flex", gap: 12, alignItems: "flex-start" }}>
+                                                            <img src={sel.referencia} alt={`Ejemplo de ${sel.titulo}`} style={{ width: 72, borderRadius: 8, flexShrink: 0, border: "1px solid rgba(255,255,255,0.1)" }} />
+                                                            <div>
+                                                                <div style={{ fontSize: 12, color: "#D1D5DB", lineHeight: 1.5 }}>{sel.descripcion}</div>
+                                                                {sel.estructura && (
+                                                                    <div style={{ fontSize: 11, color: "#FCD34D", fontWeight: 700, marginTop: 8 }}>{sel.estructura.join(" → ")}</div>
+                                                                )}
+                                                                <div style={{ fontSize: 10, color: "#6B7280", marginTop: 8 }}>La IA usa este ejemplo como referencia del formato, con tu producto.</div>
+                                                            </div>
                                                         </div>
                                                     );
                                                 })()}

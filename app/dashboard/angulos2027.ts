@@ -9,6 +9,8 @@ export type Angulo2027 = {
     titulo: string;
     descripcion: string;
     estructura?: string[];
+    // Imagen de ejemplo del formato (de la guía), se envía a la IA como referencia de formato.
+    referencia: string;
     // Instrucciones para la IA al generar el creativo (imagen estática).
     style: string;
     goal: (ctx: GoalCtx) => string;
@@ -23,6 +25,7 @@ export const ANGULOS_2027_INTRO = {
 export const ANGULOS_2027: Angulo2027[] = [
     {
         numero: 1,
+        referencia: "/formatos-2027/01.jpg",
         id: "NEW2027_UGLY_ADS",
         style: "Raw amateur smartphone photo, imperfect lighting, deliberately unpolished, anti-design aesthetic.",
         goal: ({ outputLang }) => `Diseño 'UGLY AD': anuncio intencionalmente feo y auténtico, como hecho con el celular en 5 minutos. Foto casera del producto, texto grande tipo Paint o Arial sin diseño, flechas o círculos rojos dibujados a mano. Nada de pulcritud publicitaria. Texto en ${outputLang}.`,
@@ -31,6 +34,7 @@ export const ANGULOS_2027: Angulo2027[] = [
     },
     {
         numero: 2,
+        referencia: "/formatos-2027/02.jpg",
         id: "NEW2027_IG_STORY",
         style: "Vertical 9:16 Instagram Story screenshot, casual phone photo background.",
         goal: ({ outputLang }) => `Diseño 'HISTORIA DE IG': simula una historia de Instagram con la tipografía nativa de Instagram (texto con fondo de color, stickers, encuesta o emoji). Debe verse espontáneo, como si una persona real compartiera el producto. Texto en ${outputLang}.`,
@@ -39,6 +43,7 @@ export const ANGULOS_2027: Angulo2027[] = [
     },
     {
         numero: 3,
+        referencia: "/formatos-2027/03.jpg",
         id: "NEW2027_CLOSE_FRIENDS",
         style: "Vertical Instagram Story with the green 'Close Friends' badge, intimate casual photo.",
         goal: ({ outputLang }) => `Diseño 'CLOSE FRIENDS': imita una historia de Instagram para 'Mejores amigos' (insignia verde de estrella). Tono íntimo, de secreto o información exclusiva, como si se lo contaras solo a amigos cercanos. Texto en ${outputLang}.`,
@@ -47,6 +52,7 @@ export const ANGULOS_2027: Angulo2027[] = [
     },
     {
         numero: 4,
+        referencia: "/formatos-2027/04.jpg",
         id: "NEW2027_PHONE_NOTES",
         style: "Screenshot of the iPhone Notes app, yellow accents, plain system font.",
         goal: ({ outputLang }) => `Diseño 'NOTAS DEL CELULAR': el mensaje aparece escrito en la app de Notas del iPhone como una reflexión personal. Estructura: confesión personal, problema real, pequeña victoria, recomendación sutil del producto. Puede incluir una pequeña foto del producto pegada en la nota. Texto en ${outputLang}.`,
@@ -56,6 +62,7 @@ export const ANGULOS_2027: Angulo2027[] = [
     },
     {
         numero: 5,
+        referencia: "/formatos-2027/05.jpg",
         id: "NEW2027_WHATSAPP",
         style: "Realistic WhatsApp chat screenshot, green and white bubbles.",
         goal: ({ outputLang }) => `Diseño 'CAPTURA DE WHATSAPP': conversación de WhatsApp entre cliente y marca. Estructura: objeción real, respuesta honesta, evidencia visual (foto del producto enviada en el chat), reacción espontánea del cliente. Texto en ${outputLang}.`,
@@ -65,6 +72,7 @@ export const ANGULOS_2027: Angulo2027[] = [
     },
     {
         numero: 6,
+        referencia: "/formatos-2027/06.jpg",
         id: "NEW2027_COMMENT_REPLY",
         style: "Social media comment bubble overlaid on a product demonstration photo.",
         goal: ({ outputLang }) => `Diseño 'RESPUESTA A UN COMENTARIO': arriba una burbuja de comentario de Instagram/TikTok con una pregunta real de la audiencia sobre el producto; abajo la respuesta con una afirmación concreta y el producto demostrando que funciona. Texto en ${outputLang}.`,
@@ -74,6 +82,7 @@ export const ANGULOS_2027: Angulo2027[] = [
     },
     {
         numero: 7,
+        referencia: "/formatos-2027/07.jpg",
         id: "NEW2027_GOOGLE_SEARCH",
         style: "Google search results page screenshot, clean white UI.",
         goal: ({ outputLang }) => `Diseño 'BÚSQUEDA EN GOOGLE': barra de búsqueda de Google con una pregunta que el cliente ya busca sobre su problema; debajo, un resultado útil que presenta el producto como el descubrimiento. Texto en ${outputLang}.`,
@@ -83,6 +92,7 @@ export const ANGULOS_2027: Angulo2027[] = [
     },
     {
         numero: 8,
+        referencia: "/formatos-2027/08.jpg",
         id: "NEW2027_FOUNDER",
         style: "Authentic candid portrait of a founder holding the product, warm natural light.",
         goal: ({ outputLang }) => `Diseño 'CONFESIÓN DEL FUNDADOR': el fundador de la marca con el producto y una cita en primera persona contando algo que la marca normalmente no diría (un error, una frustración o el origen real del producto). Texto en ${outputLang}.`,
@@ -92,6 +102,7 @@ export const ANGULOS_2027: Angulo2027[] = [
     },
     {
         numero: 9,
+        referencia: "/formatos-2027/09.jpg",
         id: "NEW2027_GOOGLE_SEARCH_BRANDED",
         style: "Stylized Google search bar redesigned with the brand's colors and branding.",
         goal: ({ outputLang }) => `Diseño 'BÚSQUEDA EN GOOGLE 2.0': barra de búsqueda estilo Google con una pregunta real del cliente, pero con el diseño, colores y branding de la marca; el producto aparece como el descubrimiento/respuesta. Texto en ${outputLang}.`,
@@ -101,6 +112,7 @@ export const ANGULOS_2027: Angulo2027[] = [
     },
     {
         numero: 10,
+        referencia: "/formatos-2027/10.jpg",
         id: "NEW2027_NEWS",
         style: "Editorial news article or breaking news layout, newspaper typography.",
         goal: ({ outputLang }) => `Diseño 'ANUNCIO TIPO NOTICIA': titular editorial de noticia que convierte el beneficio o descubrimiento del producto en una novedad. Estructura: cambio o novedad, beneficio cotidiano, imagen que lo demuestra. Texto en ${outputLang}.`,
@@ -110,6 +122,7 @@ export const ANGULOS_2027: Angulo2027[] = [
     },
     {
         numero: 11,
+        referencia: "/formatos-2027/11.jpg",
         id: "NEW2027_MAGAZINE",
         style: "Glossy fashion magazine cover, premium editorial photography.",
         goal: ({ outputLang }) => `Diseño 'PORTADA DE REVISTA': portada de revista con el producto como protagonista, presentado como tendencia o hallazgo del momento, con titulares de portada alrededor. Texto en ${outputLang}.`,
@@ -119,6 +132,7 @@ export const ANGULOS_2027: Angulo2027[] = [
     },
     {
         numero: 12,
+        referencia: "/formatos-2027/12.jpg",
         id: "NEW2027_RESULT_FIRST",
         style: "High-impact result photography with step labels.",
         goal: ({ outputLang }) => `Diseño 'RESULTADO PRIMERO': abre mostrando el resultado final de forma grande e impactante y luego revela cómo se consiguió con 3 pasos cortos usando el producto. Texto en ${outputLang}.`,
@@ -128,6 +142,7 @@ export const ANGULOS_2027: Angulo2027[] = [
     },
     {
         numero: 13,
+        referencia: "/formatos-2027/13.jpg",
         id: "NEW2027_YOUR_PROBLEM_OUR_SOLUTION",
         style: "Vertical split layout: neutral left side with problem tags, brand-colored right side with product.",
         goal: ({ outputLang }) => `Diseño 'TU PROBLEMA - NUESTRA SOLUCIÓN': lado izquierdo titulado 'Tus problemas' con 5-6 etiquetas de dolores del cliente; lado derecho titulado 'Nuestra solución' con el producto grande sobre el color de la marca. Texto en ${outputLang}.`,
@@ -136,6 +151,7 @@ export const ANGULOS_2027: Angulo2027[] = [
     },
     {
         numero: 14,
+        referencia: "/formatos-2027/14.jpg",
         id: "NEW2027_SPLIT_SCREEN",
         style: "Two-panel simultaneous split-screen comparison, same starting point.",
         goal: ({ outputLang }) => `Diseño 'PANTALLA DIVIDIDA': dos métodos o resultados ocurriendo al mismo tiempo, desde el mismo punto de partida. Un lado el método común, el otro con el producto, para que la diferencia sea evidente. Texto en ${outputLang}.`,
@@ -145,6 +161,7 @@ export const ANGULOS_2027: Angulo2027[] = [
     },
     {
         numero: 15,
+        referencia: "/formatos-2027/15.jpg",
         id: "NEW2027_DONT_BUY_IF",
         style: "Bold typographic layout with product, checklist style.",
         goal: ({ outputLang }) => `Diseño 'NO LO COMPRES SI…': titular 'NO LO COMPRES SI…' con 3 razones que descalifican al comprador incorrecto, luego 'SÍ ES PARA TI SI…' con 3 razones. Producto visible. Texto en ${outputLang}.`,
@@ -154,6 +171,7 @@ export const ANGULOS_2027: Angulo2027[] = [
     },
     {
         numero: 16,
+        referencia: "/formatos-2027/16.jpg",
         id: "NEW2027_POV",
         style: "First-person point-of-view photo of an everyday situation.",
         goal: ({ outputLang }) => `Diseño 'POV DEL PROBLEMA': foto en primera persona (POV) de una situación cotidiana del cliente ideal viviendo el problema, con texto 'POV: …' arriba; el producto aparece como la solución. Texto en ${outputLang}.`,
@@ -163,6 +181,7 @@ export const ANGULOS_2027: Angulo2027[] = [
     },
     {
         numero: 17,
+        referencia: "/formatos-2027/17.jpg",
         id: "NEW2027_REVIEWS_PRODUCT",
         style: "Product photo surrounded by floating social media comment screenshots.",
         goal: ({ outputLang }) => `Diseño 'REVIEWS + IMAGEN DEL PRODUCTO': foto del producto en mano o en contexto real, rodeada de 5-6 comentarios/reseñas de clientes con estilo de capturas de Facebook o Instagram (foto de perfil, nombre, texto). Texto en ${outputLang}.`,
@@ -171,6 +190,7 @@ export const ANGULOS_2027: Angulo2027[] = [
     },
     {
         numero: 18,
+        referencia: "/formatos-2027/18.jpg",
         id: "NEW2027_OBJECTION_AUTOPSY",
         style: "Analytical breakdown layout with timer and evidence callouts.",
         goal: ({ outputLang }) => `Diseño 'AUTOPSIA DE UNA OBJECIÓN': toma una duda concreta (precio, tiempo, calidad, dificultad o confianza) como titular y la resuelve con evidencia: prueba cronometrada, desglose en puntos y evidencia final. Texto en ${outputLang}.`,
@@ -180,6 +200,7 @@ export const ANGULOS_2027: Angulo2027[] = [
     },
     {
         numero: 19,
+        referencia: "/formatos-2027/19.jpg",
         id: "NEW2027_INCOMING_CALL",
         style: "Smartphone incoming call screen, dark gradient background, product in the center.",
         goal: ({ outputLang }) => `Diseño 'LLAMADA ENTRANTE': pantalla de llamada entrante del celular donde quien llama es 'una vida sin [dolor del cliente]', con el producto al centro y los botones rojo (rechazar) y verde (aceptar) abajo. Texto en ${outputLang}.`,
@@ -188,6 +209,7 @@ export const ANGULOS_2027: Angulo2027[] = [
     },
     {
         numero: 20,
+        referencia: "/formatos-2027/20.jpg",
         id: "NEW2027_MEME",
         style: "Popular meme template format, simple meme typography.",
         goal: ({ outputLang }) => `Diseño 'ANUNCIO TIPO MEME': usa un formato de meme reconocible y en tendencia adaptado al producto y al problema del cliente, con humor. Texto tipo meme en ${outputLang}.`,
@@ -196,6 +218,7 @@ export const ANGULOS_2027: Angulo2027[] = [
     },
     {
         numero: 21,
+        referencia: "/formatos-2027/21.jpg",
         id: "NEW2027_REAL_ORDER",
         style: "Candid everyday photo of an order being packed, kraft box, real workspace.",
         goal: ({ outputLang }) => `Diseño 'PEDIDO REAL DE CLIENTE': foto cotidiana de un pedido real siendo preparado (caja, empaque, nota personalizada) con el producto, como contenido del día a día de la marca. Texto corto en ${outputLang}.`,
