@@ -1,24 +1,58 @@
 @import "tailwindcss";
 
+/* ClickAds · tokens del manual de marca (Diciembre 2026).
+   La app usa el tema oscuro propuesto en el manual. */
 @theme {
-    --color-background: #0B0B0F;
+    --color-background: #0C0D11;
     --color-foreground: #FFFFFF;
-    --color-primary: #EF4444;
-    --radius-lg: 1rem;
+    --color-primary: #6E38F7;
+    --radius-lg: 1.25rem;
 }
 
 :root {
-    --background: #0B0B0F;
+    /* Marca */
+    --violeta: #6E38F7;
+    --violeta-profundo: #4422C6;
+    --violeta-claro: #A084FF;
+    --tinta: #101216;
+    --lila: #EEE9FD;
+    --fondo-alt: #F7F5FD;
+    --gradiente-isotipo: linear-gradient(135deg, #8052F6, #4422C6);
+
+    /* Tema oscuro (app) */
+    --background: #0C0D11;
+    --surface: #101216;
     --foreground: #FFFFFF;
+    --violeta-hover: #B9A3FF;
+    --tinta-suave: #A6A8B6;
+    --linea: #2A2B35;
+    --sobre-violeta: #FFFFFF;
+    --exito: #3DD68C;
+    --error: #FF6B70;
+
+    /* Forma */
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 20px;
+    --radius-xl: 28px;
+    --glow-violeta: 0 12px 32px rgba(110, 56, 247, 0.28);
+
+    --font-display: var(--font-outfit), "Outfit", system-ui, sans-serif;
+    --font-sans: var(--font-inter), "Inter", system-ui, sans-serif;
 }
 
 body {
-    background-color: #0B0B0F;
-    color: #FFFFFF;
+    background-color: var(--background);
+    color: var(--foreground);
     margin: 0;
-    font-family: 'Inter', sans-serif;
+    font-family: var(--font-sans);
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
 }
 
 *,

@@ -37,16 +37,16 @@ export default function NotificationToast() {
             boxShadow: "0 20px 40px rgba(0,0,0,0.5)", color: "#fff",
             maxWidth: 320, animation: "slideInLeft 0.5s ease-out"
         }}>
-            <div style={{ width: 40, height: 40, background: "linear-gradient(135deg, #8B5CF6, #7C3AED)", borderRadius: 10, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+            <div style={{ width: 40, height: 40, background: "#6E38F7", borderRadius: 10, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
                 <Zap size={20} color="#fff" />
             </div>
             <div style={{ flex: 1 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 2 }}>
-                    <span style={{ fontSize: 11, fontWeight: 800, color: "#9CA3AF" }}>Nuevo usuario</span>
-                    <span style={{ fontSize: 9, color: "#4B5563" }}>Ahora</span>
+                    <span style={{ fontSize: 11, fontWeight: 800, color: "#A6A8B6" }}>Nuevo usuario</span>
+                    <span style={{ fontSize: 9, color: "#6B6E7B" }}>Ahora</span>
                 </div>
                 <div style={{ fontSize: 13, color: "#D1D5DB", lineHeight: 1.3 }}>
-                    <strong style={{ color: "#fff" }}>{notifications[current].name}</strong> acabo de comprar <strong style={{ color: "#A78BFA" }}>"oferta pago unico"</strong>
+                    <strong style={{ color: "#fff" }}>{notifications[current].name}</strong> acabo de comprar <strong style={{ color: "#A084FF" }}>"oferta pago unico"</strong>
                 </div>
             </div>
             <style>{`

@@ -11,7 +11,7 @@ import { APIMART_BASE_URL } from "../../lib/apimart";
  */
 export const maxDuration = 60;
 
-const ALLOWED_PATH = /^\/v1\/images\/generations$|^\/v1\/tasks\/[A-Za-z0-9_-]+(\?language=[a-z]{2})?$|^\/v1beta\/models\/[A-Za-z0-9._-]+:generateContent$/;
+const ALLOWED_PATH = /^\/v1\/chat\/completions$|^\/v1\/images\/generations$|^\/v1\/tasks\/[A-Za-z0-9_-]+(\?language=[a-z]{2})?$|^\/v1beta\/models\/[A-Za-z0-9._-]+:generateContent$/;
 
 function isPublicHttpsUrl(raw: string): boolean {
     try {
