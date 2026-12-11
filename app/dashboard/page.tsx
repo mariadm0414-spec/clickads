@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Home, Play, Sparkles, UploadCloud, Download, Loader2, Key, Layers, ArrowLeft, Users, PlayCircle, LogOut, Plus, Folder, Trash2, ChevronRight, ChevronDown, MessageSquare, ThumbsUp, Send, Library, Save, CheckCircle2, Minus, Bookmark, Palette, Type, Search, Edit3, Heart, Share2, Award, User, HelpCircle, Layout, Globe, TrendingUp, DollarSign, UserCheck, ShieldCheck, Video, X, Settings, Smile, Stethoscope, BookOpen, Newspaper, Calendar, Image, Camera, Box, ShieldAlert, Zap, Brain, Activity, ShieldOff, Target } from "lucide-react";
 import { ANGULOS_2027 } from "./angulos2027";
@@ -8,11 +8,13 @@ import JSZip from "jszip";
 import Link from "next/link";
 import { supabase } from "@/app/lib/supabase";
 import { imageDB } from "@/app/lib/db";
-import { LAYOUTS, SECNAME, layoutOf, ProductPageContent, getImageSlots, buildProductPageHTML, collectSectionExportFiles } from "@/app/lib/productPageBuilder";
 import { toPng, toJpeg } from "html-to-image";
 import { runWithConcurrency } from "@/app/lib/concurrency";
 import { withRetry, RetryableHttpError, parseRetryAfterMs } from "@/app/lib/retry";
 import { apimartFetch, APIMART_KEYS_URL } from "@/app/lib/apimart";
+import BrandKitPanel from "./BrandKitPanel";
+import { Business, BrandKit, acceptedKit, brandPromptBlock, brandForFrame, loadGoogleFont, newId, emptyKit, toPngDataUrl } from "./brandKit";
+import { pullAndMerge, pushBusinesses, deleteBusinessRemote, CloudState } from "@/app/lib/businessSync";
 
 const LIBRARY_OF_CLOSURES = [
     { cat: "Cierre Directo", text: "¿Te parece bien si te envío el enlace de pago ahora mismo para que aproveches la promoción?" },
@@ -204,6 +206,7 @@ export const UGC_REALISM_LEVELS: UgcRealismLevel[] = [
 interface Project {
     id: string;
     name: string;
+    businessId?: string; // proyecto (negocio) al que pertenece este producto
     productName?: string;
     targetAudience?: string;
     productPreview: string;
@@ -263,6 +266,7 @@ interface SavedAd {
     image: string;
     angle: string;
     projectName: string;
+    businessId?: string;
     savedAt: number;
     copy?: string;
 }
@@ -377,6 +381,15 @@ export default function Dashboard() {
     const [weekActivity, setWeekActivity] = useState<number[]>([0, 0, 0, 0, 0, 0, 0]);
     const [isLoading, setIsLoading] = useState(false);
     const [projects, setProjects] = useState<Project[]>([]);
+    // Proyectos = negocios. Cada uno tiene sus productos (Project.businessId) y su kit de marca.
+    const [businesses, setBusinesses] = useState<Business[]>([]);
+    const [businessesLoaded, setBusinessesLoaded] = useState(false);
+    const [activeBusinessId, setActiveBusinessId] = useState<string | null>(null);
+    const [cloudState, setCloudState] = useState<CloudState>("off");
+    const [showBusinessMenu, setShowBusinessMenu] = useState(false);
+    const [showNewBusinessModal, setShowNewBusinessModal] = useState(false);
+    const [newBusinessName, setNewBusinessName] = useState("");
+    const [newBusinessDesc, setNewBusinessDesc] = useState("");
     const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
     const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
     const [apiKey, setApiKey] = useState("");
@@ -1463,7 +1476,21 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
     const [newVideoUrl, setNewVideoUrl] = useState("");
     const [showApiModal, setShowApiModal] = useState(false);
     const [tempApiKey, setTempApiKey] = useState("");
-    const activeProject = projects.find(p => p.id === activeProjectId) || null;
+    const activeBusiness = businesses.find(b => b.id === activeBusinessId) || null;
+    const activeKit = acceptedKit(activeBusiness);
+    // Productos del proyecto (negocio) activo. Los que aún no tienen businessId se muestran
+    // hasta que la migración los asigne.
+    const bizProjects = projects.filter(p => !activeBusinessId || !p.businessId || p.businessId === activeBusinessId);
+    const activeProjectRaw = projects.find(p => p.id === activeProjectId) || null;
+    // Con un kit de marca ACEPTADO, el producto toma los colores, la fuente y el logo del kit:
+    // así todas las herramientas que leen activeProject (creativos, landing, etc.) usan el kit.
+    const activeProject: Project | null = activeProjectRaw && activeKit ? {
+        ...activeProjectRaw,
+        primaryColor: activeKit.colors.primary,
+        secondaryColor: activeKit.colors.secondary,
+        font: activeKit.headingFont,
+        logoPreview: activeKit.logo || activeProjectRaw.logoPreview,
+    } : activeProjectRaw;
 
     const [generatingCopyIndex, setGeneratingCopyIndex] = useState<number | null>(null);
 
@@ -1680,32 +1707,9 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
     const [compareResults, setCompareResults] = useState<{ products: any[]; ganador: string; porQueGana: string } | null>(null);
     const [compareHistory, setCompareHistory] = useState<{ id: string; date: string; products: any[]; ganador: string }[]>([]);
 
-    // Páginas de Producto States (generador completo + export Shopify)
-    const [pageProjects, setPageProjects] = useState<any[]>([]);
-    const [activePageId, setActivePageId] = useState<string | null>(null);
-    const [pageName, setPageName] = useState("");
-    const [pageAngle, setPageAngle] = useState("");
-    const [pageFacts, setPageFacts] = useState("");
-    const [pageOffer, setPageOffer] = useState("");
-    const [pagePrice, setPagePrice] = useState("");
-    const [pageComparePrice, setPageComparePrice] = useState("");
-    const [pageLang, setPageLang] = useState("Español");
-    const [pageColor, setPageColor] = useState("#8B5CF6");
-    const [pageColor2, setPageColor2] = useState("#FF5A36");
-    const [pageColor3, setPageColor3] = useState("#10B981");
-    const [pageCtaMode, setPageCtaMode] = useState<"wa" | "url">("wa");
-    const [pageCtaValue, setPageCtaValue] = useState("");
-    const [pageProductImage, setPageProductImage] = useState<string | null>(null);
-    const [pageLayoutId, setPageLayoutId] = useState("clasica");
-    const [pageContent, setPageContent] = useState<ProductPageContent | null>(null);
-    const [pageImages, setPageImages] = useState<Record<string, string>>({});
-    const [isPageContentLoading, setIsPageContentLoading] = useState(false);
-    const [isPageImagesLoading, setIsPageImagesLoading] = useState(false);
-    const [pageImageProgress, setPageImageProgress] = useState("");
-    const [editingSectionKey, setEditingSectionKey] = useState<string | null>(null);
-    const [editSectionInstruction, setEditSectionInstruction] = useState("");
-    const [isSectionEditLoading, setIsSectionEditLoading] = useState(false);
-    const [isExportingShopify, setIsExportingShopify] = useState(false);
+    // Páginas de Producto (herramienta de Oh My Ecom embebida)
+    const pagesFrameRef = useRef<HTMLIFrameElement>(null);
+    const [pagePrefill, setPagePrefill] = useState<{ name: string; angle: string; image: string | null } | null>(null);
     const [isEvaluatingWa, setIsEvaluatingWa] = useState(false);
     const [waSimEvaluation, setWaSimEvaluation] = useState<any | null>(null);
     const [waSimMessages, setWaSimMessages] = useState<{ role: 'user' | 'assistant', content: string }[]>([]);
@@ -1747,6 +1751,7 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
     // Library State
     const [library, setLibrary] = useState<SavedAd[]>([]);
     const [libProjectFilter, setLibProjectFilter] = useState("all");
+    const bizLibrary = library.filter(ad => !activeBusinessId || !ad.businessId || ad.businessId === activeBusinessId);
 
     // Helper for unique storage
     const getUKey = (base: string) => user ? `${base}_${user.email}` : base;
@@ -1835,15 +1840,6 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
             try { setCompareHistory(JSON.parse(savedCompare)); } catch (e) { }
         }
 
-        // Cargar Páginas de Producto (IndexedDB, por el peso de las imágenes en base64)
-        const loadPages = async () => {
-            const userId = (user as any).email || "global";
-            try {
-                const idbPages = await imageDB.getProductPages(userId);
-                setPageProjects(idbPages || []);
-            } catch (e) { console.error(e); setPageProjects([]); }
-        };
-        loadPages();
 
         const savedPosts = localStorage.getItem("clickads_community_posts");
         if (savedPosts) {
@@ -1888,6 +1884,103 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
         setLFaqs(activeProject.lFaqs || Array(10).fill({ q: "", a: "" }));
 
     }, [activeProjectId]);
+
+    // ===== Proyectos (negocios) + kit de marca =====
+    // Copia local en IndexedDB y sincronización con Supabase (tabla businesses).
+    useEffect(() => {
+        if (!user) return;
+        let cancelled = false;
+        (async () => {
+            const userId = (user as any).email || "global";
+            let local: Business[] = [];
+            try { local = await imageDB.getBusinesses(userId); } catch (e) { console.error(e); }
+            if (cancelled) return;
+            if (local.length) setBusinesses(local);
+            setCloudState("syncing");
+            let merged = local;
+            let state: CloudState = "error";
+            try { ({ merged, state } = await pullAndMerge(local, (user as any).id)); } catch (e) { console.error(e); }
+            if (cancelled) return;
+            if (!merged.length) {
+                // Primera vez: se crea un proyecto con lo que ya existía.
+                const first: Business = { id: newId(), name: "Mi negocio", createdAt: Date.now(), updatedAt: Date.now() };
+                merged = [first];
+                if (state === "ok") state = await pushBusinesses([first]);
+            }
+            setBusinesses(merged);
+            setCloudState(state);
+            const saved = localStorage.getItem(getUKey("clickads_active_business"));
+            setActiveBusinessId(merged.some(b => b.id === saved) ? saved : merged[0].id);
+            setBusinessesLoaded(true);
+        })();
+        return () => { cancelled = true; };
+    }, [user]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    useEffect(() => {
+        if (!user || !businessesLoaded) return;
+        imageDB.saveBusinesses((user as any).email || "global", businesses).catch(console.error);
+    }, [businesses, businessesLoaded, user]);
+
+    useEffect(() => {
+        if (!user || !activeBusinessId) return;
+        localStorage.setItem(getUKey("clickads_active_business"), activeBusinessId);
+    }, [activeBusinessId, user]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    // Migración: los productos y anuncios guardados antes de existir los proyectos pasan al proyecto activo.
+    useEffect(() => {
+        if (!businessesLoaded || !activeBusinessId) return;
+        if (projects.some(p => !p.businessId)) setProjects(prev => prev.map(p => p.businessId ? p : { ...p, businessId: activeBusinessId }));
+        if (library.some(a => !a.businessId)) setLibrary(prev => prev.map(a => a.businessId ? a : { ...a, businessId: activeBusinessId }));
+    }, [businessesLoaded, activeBusinessId, projects, library]);
+
+    // Fuentes del kit activo disponibles en toda la app (vista previa en tarjetas y landing).
+    useEffect(() => {
+        loadGoogleFont(activeKit?.headingFont);
+        loadGoogleFont(activeKit?.bodyFont);
+    }, [activeKit?.headingFont, activeKit?.bodyFont]);
+
+    const syncBusiness = async (b: Business) => setCloudState(await pushBusinesses([b]));
+
+    const switchBusiness = (id: string) => {
+        setActiveBusinessId(id);
+        setActiveProjectId(null);
+        setLibProjectFilter("all");
+        setShowBusinessMenu(false);
+    };
+
+    const createBusiness = () => {
+        const name = newBusinessName.trim();
+        if (!name) return;
+        const b: Business = { id: newId(), name, description: newBusinessDesc.trim() || undefined, createdAt: Date.now(), updatedAt: Date.now() };
+        setBusinesses(prev => [...prev, b]);
+        switchBusiness(b.id);
+        setNewBusinessName("");
+        setNewBusinessDesc("");
+        setShowNewBusinessModal(false);
+        setActiveTab("brand_kit");
+        syncBusiness(b);
+        setToast({ msg: `Proyecto "${name}" creado. Ahora crea su kit de marca.`, type: 'success' });
+    };
+
+    const saveBrandKit = (kit: BrandKit) => {
+        if (!activeBusiness) return;
+        const b: Business = { ...activeBusiness, brandKit: kit, updatedAt: Date.now() };
+        setBusinesses(prev => prev.map(x => x.id === b.id ? b : x));
+        syncBusiness(b);
+    };
+
+    const deleteBusiness = async (id: string) => {
+        if (businesses.length <= 1) { setToast({ msg: "Debe quedar al menos un proyecto", type: 'error' }); return; }
+        const b = businesses.find(x => x.id === id);
+        const count = projects.filter(p => p.businessId === id).length;
+        if (!confirm(`¿Eliminar el proyecto "${b?.name}"${count ? ` y sus ${count} productos` : ""}? No se puede deshacer.`)) return;
+        const rest = businesses.filter(x => x.id !== id);
+        setBusinesses(rest);
+        setProjects(prev => prev.filter(p => p.businessId !== id));
+        setLibrary(prev => prev.filter(a => a.businessId !== id));
+        if (activeBusinessId === id) switchBusiness(rest[0].id);
+        setCloudState(await deleteBusinessRemote(id));
+    };
 
     // Persistencia de Proyectos con IndexedDB (Capacidad Ilimitada)
     useEffect(() => {
@@ -2094,6 +2187,7 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
         const newProject: Project = {
             id: Math.random().toString(36).substr(2, 9),
             name: projectNameInput,
+            businessId: activeBusinessId || undefined,
             productName: productNameInput,
             targetAudience: targetAudienceInput,
             productPreview: newProjectPreview || "",
@@ -2223,7 +2317,10 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
         1. BAN ON META-TEXT: DO NOT RENDER "${activeProject.primaryColor}" OR "${activeProject.secondaryColor}" AS TEXT.
         2. NO TECHNICAL LABELS: NEVER write "CABECERA", "SUBTITULAR", "TITULAR", etc.
         3. REGLA DE IDIOMA Y PRECISIÓN (MÁXIMA PRIORIDAD): TODO EL TEXTO DEBE ESTAR 100% EN ESPAÑOL. Usa el nombre exacto del producto. NUNCA uses sinónimos incorrectos (ej: no uses "GORRO" si el producto es un "SOMBRERO"). Usa ortografía perfecta. No escribas "INSCRÁLA AT ACIÓN" ni palabras inventadas.
-        4. FONT STYLE: USE VERY BOLD, CLEAN SANS-SERIF fonts.`;
+        4. FONT STYLE: ${activeKit ? `follow the BRAND KIT typography below (${activeKit.headingFont}-style headlines).` : "USE VERY BOLD, CLEAN SANS-SERIF fonts."}${brandPromptBlock(activeBusiness)}`;
+        // Formatos 2027: el kit solo tiñe los elementos diseñados; nunca pisa las reglas del formato.
+        const formatBrand = activeKit ? `
+BRAND KIT (secondary to the STRICT RULES): if the format has designed elements (backgrounds, badges, buttons, headline boxes), use the brand colors ${activeKit.colors.primary}, ${activeKit.colors.secondary} and ${activeKit.colors.accent}, and a ${activeKit.headingFont}-style typeface for designed headlines. Handwritten, screenshot or native-app text keeps the format's own look. Never write color codes or font names.` : "";
 
         const goalCtx = { outputLang, productName: activeProject.productName, targetAudience: activeProject.targetAudience };
 
@@ -2275,6 +2372,7 @@ VISUAL STYLE: ${adType.style}
 DO NOT turn it into a polished studio or lifestyle advertising photo unless the example is one. DO NOT add headlines, badges, buttons or decorations that the format does not have.
 PRODUCT: "${activeProject.productName || 'the product in image 1'}". TARGET AUDIENCE (use it ONLY to write the text; NEVER draw the audience, their pets, their family or their lifestyle in the image): "${activeProject.targetAudience || 'general'}".
 TEXT RULES: all visible text 100% in ${outputLang}, perfect spelling, exact product name, never render color codes or technical labels.${hookInstruction} ${customContext} ${priceOverlay} ${ctaOverlay} ASPECT RATIO: ${selectedOutputSize || '1:1'}.
+${formatBrand}
 REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                         : null;
                     const finalPrompt = formatPrompt ?? `Create a high quality commercial ad image. Professional photography style: ${adType.style}. AD CREATIVE OBJECTIVE: ${adType.goal(goalCtx)}.${hookInstruction} ${brandingContext} ${customContext} ${priceOverlay} ${ctaOverlay} DIMENSIONS: ${selectedOutputSize || '1:1'}. Variation ${index + 1}`;
@@ -2419,7 +2517,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
 
     const saveToLibrary = (image: string, angle: string, copy?: string) => {
         if (library.some(item => item.image === image)) { setToast({ msg: "Ya está en tu biblioteca", type: 'success' }); return; }
-        const newAd: SavedAd = { id: Math.random().toString(36).substr(2, 9), image, angle: angle || "Mix", projectName: activeProject?.name || "Global", savedAt: Date.now(), copy };
+        const newAd: SavedAd = { id: Math.random().toString(36).substr(2, 9), image, angle: angle || "Mix", projectName: activeProject?.name || "Global", businessId: activeBusinessId || undefined, savedAt: Date.now(), copy };
         const newLib = [newAd, ...library];
         setLibrary(newLib);
         setToast({ msg: "¡Guardado con éxito!", type: 'success' });
@@ -2580,7 +2678,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
             }
 
             const customContext = activeProject.userPrompt ? ` INSTRUCCIONES ADICIONALES: ${activeProject.userPrompt}.` : "";
-            const prompt = `Crea un gráfico para una landing page. DIMENSIONES: ${selectedOutputSize || '(447x800)'}. CATEGORÍA: ${landingCategory}. IDIOMA: ${language}. ${specificPrompt} ${customContext} ${colorStyle} ORTOGRAFÍA PERFECTA EN ${language}. CALIDAD 8K.`;
+            const prompt = `Crea un gráfico para una landing page. DIMENSIONES: ${selectedOutputSize || '(447x800)'}. CATEGORÍA: ${landingCategory}. IDIOMA: ${language}. ${specificPrompt} ${customContext} ${colorStyle}${brandPromptBlock(activeBusiness)} ORTOGRAFÍA PERFECTA EN ${language}. CALIDAD 8K.`;
 
             const url = "gemini-3.1-flash-image-preview"; // modelo servido por APIMart
             const res = await apimartFetch(apiKey, url, {
@@ -2975,9 +3073,11 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
     };
 
     const handleUseAngle = (angle: any) => {
-        setPageName(angleName || pageName);
-        setPageAngle(`${angle.name}: ${angle.hook} — Para ${angle.audience}. Dolor/deseo: ${angle.pain}.`);
-        if (angleImage) setPageProductImage(angleImage);
+        setPagePrefill({
+            name: angleName || "",
+            angle: `${angle.name}: ${angle.hook} — Para ${angle.audience}. Dolor/deseo: ${angle.pain}.`,
+            image: angleImage,
+        });
         setActiveTab('paginas');
         setToast({ msg: "Ángulo cargado en Páginas de Producto", type: 'success' });
     };
@@ -3022,252 +3122,41 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
         }
     };
 
-    // ===================== Páginas de Producto (port Oh My Ecom) =====================
-    const handlePageProductPhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = () => setPageProductImage(reader.result as string);
-        reader.readAsDataURL(file);
-    };
-
-    const buildPageOptions = () => ({
-        name: pageName,
-        lang: pageLang,
-        cur: "$",
-        color: pageColor,
-        color2: pageColor2,
-        color3: pageColor3,
-        price: pagePrice ? Number(pagePrice.replace(/[^\d.]/g, "")) : undefined,
-        compare: pageComparePrice ? Number(pageComparePrice.replace(/[^\d.]/g, "")) : undefined,
-        cta: pageCtaMode,
-        ctaval: pageCtaValue,
-        pimg: pageProductImage || undefined,
-    });
-
-    const handleGeneratePageContent = async () => {
-        if (!pageName.trim()) {
-            setToast({ msg: "Escribe el nombre del producto", type: 'error' });
-            return;
-        }
-        setIsPageContentLoading(true);
-        setPageContent(null);
-        setPageImages({});
-        try {
-            const res = await fetch("/api/vertex-ai/product-page", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    name: pageName, angle: pageAngle, facts: pageFacts, offer: pageOffer, price: pagePrice, lang: pageLang,
-                    image: pageProductImage ? pageProductImage.split(",")[1] : undefined,
-                })
-            });
-            const data = await res.json();
-            if (!res.ok || !data.success) throw new Error(data.error || "Error generando el contenido de la página");
-            setPageContent(data.content);
-            setToast({ msg: "Contenido generado. Generando imágenes...", type: 'success' });
-            await handleGeneratePageImages(data.content);
-        } catch (e: any) {
-            setToast({ msg: e.message, type: 'error' });
-        } finally {
-            setIsPageContentLoading(false);
+    // ===================== Páginas de Producto (Oh My Ecom, en public/pagina-producto) =====================
+    // La herramienta corre en un iframe del mismo origen. Le pasamos la clave de
+    // APIMart del usuario (Configuración) y, si viene de "Usar ángulo", el producto.
+    const sendToPagesFrame = () => {
+        const w = pagesFrameRef.current?.contentWindow;
+        if (!w) return;
+        if (apiKey) w.postMessage({ type: "clickads-apimart-key", key: apiKey }, window.location.origin);
+        const brand = brandForFrame(activeBusiness);
+        w.postMessage(brand || { type: "clickads-brand", clear: true }, window.location.origin);
+        if (pagePrefill) {
+            w.postMessage({ type: "clickads-prefill", ...pagePrefill }, window.location.origin);
+            setPagePrefill(null);
         }
     };
 
-    const generateOnePageImage = async (prompt: string): Promise<string> => {
-        if (!apiKey) throw new Error("Configura tu API Key de APIMart en Configuración para generar las imágenes de la página");
-        const url = "gemini-3.1-flash-image-preview"; // modelo servido por APIMart
-        const parts: any[] = [];
-        if (pageProductImage) {
-            const mimeType = pageProductImage.includes("image/png") ? "image/png" : "image/jpeg";
-            parts.push({ inlineData: { mimeType, data: pageProductImage.split(",")[1] || "" } });
-        }
-        parts.push({ text: prompt });
-        const res = await apimartFetch(apiKey, url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ contents: [{ parts }] })
-        });
-        if (!res.ok) {
-            const retryAfterMs = parseRetryAfterMs(res);
-            let message = `Error de APIMart (${res.status})`;
-            try { const errData = await res.json(); message = errData?.error?.message || message; } catch { }
-            throw new RetryableHttpError(res.status === 429 ? "Límite de solicitudes de APIMart (429). Espera unos minutos." : message, res.status, retryAfterMs);
-        }
-        const data = await res.json();
-        if (data.error) throw new RetryableHttpError(data.error.message || "Error de APIMart", 500);
-        const part = data.candidates?.[0]?.content?.parts?.[0];
-        if (!part?.inlineData) throw new RetryableHttpError("APIMart no devolvió una imagen.", 500);
-        return `data:${part.inlineData.mimeType};base64,${part.inlineData.data}`;
-    };
-
-    const handleGeneratePageImages = async (content: ProductPageContent) => {
-        if (!apiKey) {
-            setToast({ msg: "Configura tu API Key de APIMart en Configuración para generar las imágenes", type: 'error' });
-            return;
-        }
-        const slots = getImageSlots(content);
-        if (!slots.length) return;
-        setIsPageImagesLoading(true);
-        let done = 0;
-        setPageImageProgress(`Generando imagen 0/${slots.length}`);
-        let failed = 0;
-        try {
-            await runWithConcurrency(slots, async (slot) => {
-                try {
-                    await withRetry(async () => {
-                        const url = await generateOnePageImage(slot.prompt);
-                        setPageImages(prev => ({ ...prev, [slot.key]: url }));
-                    }, { maxRetries: 2, baseDelayMs: 1500 });
-                } catch (err) {
-                    failed += 1;
-                    console.error(`Imagen "${slot.label}" falló:`, err);
-                } finally {
-                    done += 1;
-                    setPageImageProgress(`Generando imagen ${done}/${slots.length}`);
-                }
-            }, BATCH_CONCURRENCY);
-            setToast({ msg: failed === 0 ? "Todas las imágenes generadas" : `${slots.length - failed}/${slots.length} imágenes generadas (${failed} con error, usa Reintentar)`, type: failed === 0 ? 'success' : 'error' });
-        } finally {
-            setIsPageImagesLoading(false);
-            setPageImageProgress("");
-        }
-    };
-
-    const handleRetryPageImage = async (slotKey: string) => {
-        if (!pageContent) return;
-        const slot = getImageSlots(pageContent).find(s => s.key === slotKey);
-        if (!slot) return;
-        setPageImageProgress(`Reintentando "${slot.label}"...`);
-        try {
-            const url = await withRetry(() => generateOnePageImage(slot.prompt), { maxRetries: 2, baseDelayMs: 1500 });
-            setPageImages(prev => ({ ...prev, [slotKey]: url }));
-            setToast({ msg: "Imagen actualizada", type: 'success' });
-        } catch (e: any) {
-            setToast({ msg: e.message || "Error al reintentar la imagen", type: 'error' });
-        } finally {
-            setPageImageProgress("");
-        }
-    };
-
-    const handleEditSection = async (sectionKey: string) => {
-        if (!pageContent || !editSectionInstruction.trim()) return;
-        setIsSectionEditLoading(true);
-        try {
-            const res = await fetch("/api/vertex-ai/product-page", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ name: pageName, editSectionKey: sectionKey, editInstruction: editSectionInstruction, currentContent: pageContent })
-            });
-            const data = await res.json();
-            if (!res.ok || !data.success) throw new Error(data.error || "Error modificando la sección");
-            setPageContent(prev => prev ? { ...prev, [sectionKey]: data.section } : prev);
-            setEditingSectionKey(null);
-            setEditSectionInstruction("");
-            setToast({ msg: "Sección actualizada", type: 'success' });
-        } catch (e: any) {
-            setToast({ msg: e.message, type: 'error' });
-        } finally {
-            setIsSectionEditLoading(false);
-        }
-    };
-
-    const handleSavePageProject = async () => {
-        if (!pageContent) return;
-        const userId = (user as any)?.email || "global";
-        const id = activePageId || Date.now().toString();
-        const project = {
-            id, name: pageName, angle: pageAngle, facts: pageFacts, offer: pageOffer, price: pagePrice, compare: pageComparePrice,
-            lang: pageLang, color: pageColor, color2: pageColor2, color3: pageColor3, ctaMode: pageCtaMode, ctaValue: pageCtaValue,
-            productImage: pageProductImage, layoutId: pageLayoutId, content: pageContent, images: pageImages, date: new Date().toLocaleDateString(),
+    useEffect(() => {
+        const onMsg = (e: MessageEvent) => {
+            if (e.origin !== window.location.origin) return;
+            if (e.data?.type === "clickads-open-settings") setActiveTab('settings');
         };
-        const newList = [project, ...pageProjects.filter(p => p.id !== id)];
-        setPageProjects(newList);
-        setActivePageId(id);
-        try {
-            await imageDB.saveProductPages(userId, newList);
-            setToast({ msg: "Página guardada", type: 'success' });
-        } catch (e) {
-            setToast({ msg: "No se pudo guardar (puede que el navegador se haya quedado sin espacio)", type: 'error' });
-        }
-    };
+        window.addEventListener("message", onMsg);
+        return () => window.removeEventListener("message", onMsg);
+    }, []);
 
-    const handleOpenPageProject = (id: string) => {
-        const p = pageProjects.find(x => x.id === id);
-        if (!p) return;
-        setActivePageId(p.id);
-        setPageName(p.name || "");
-        setPageAngle(p.angle || "");
-        setPageFacts(p.facts || "");
-        setPageOffer(p.offer || "");
-        setPagePrice(p.price || "");
-        setPageComparePrice(p.compare || "");
-        setPageLang(p.lang || "Español");
-        setPageColor(p.color || "#8B5CF6");
-        setPageColor2(p.color2 || "#FF5A36");
-        setPageColor3(p.color3 || "#10B981");
-        setPageCtaMode(p.ctaMode || "wa");
-        setPageCtaValue(p.ctaValue || "");
-        setPageProductImage(p.productImage || null);
-        setPageLayoutId(p.layoutId || "clasica");
-        setPageContent(p.content || null);
-        setPageImages(p.images || {});
-    };
+    useEffect(() => {
+        if (activeTab === 'paginas' && apiKey) pagesFrameRef.current?.contentWindow?.postMessage({ type: "clickads-apimart-key", key: apiKey }, window.location.origin);
+    }, [apiKey, activeTab]);
 
-    const handleNewPageProject = () => {
-        setActivePageId(null);
-        setPageName(""); setPageAngle(""); setPageFacts(""); setPageOffer(""); setPagePrice(""); setPageComparePrice("");
-        setPageLang("Español"); setPageColor("#8B5CF6"); setPageColor2("#FF5A36"); setPageColor3("#10B981");
-        setPageCtaMode("wa"); setPageCtaValue(""); setPageProductImage(null); setPageLayoutId("clasica");
-        setPageContent(null); setPageImages({});
-    };
+    // Kit de marca del proyecto → Página de Producto (colores y tipografías).
+    useEffect(() => {
+        if (activeTab !== 'paginas') return;
+        const brand = brandForFrame(activeBusiness);
+        pagesFrameRef.current?.contentWindow?.postMessage(brand || { type: "clickads-brand", clear: true }, window.location.origin);
+    }, [activeTab, activeBusinessId, activeKit?.updatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    const handleDeletePageProject = async (id: string) => {
-        const userId = (user as any)?.email || "global";
-        const newList = pageProjects.filter(p => p.id !== id);
-        setPageProjects(newList);
-        if (activePageId === id) handleNewPageProject();
-        try { await imageDB.saveProductPages(userId, newList); } catch (e) { console.error(e); }
-    };
-
-    const handleDownloadPageHTML = () => {
-        if (!pageContent) return;
-        const { css, html } = buildProductPageHTML(pageContent, pageImages, buildPageOptions(), pageLayoutId);
-        const fullDoc = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${pageName || "Página de producto"}</title><style>body{margin:0}${css}</style></head><body>${html}</body></html>`;
-        const blob = new Blob([fullDoc], { type: "text/html" });
-        const link = document.createElement("a");
-        link.href = URL.createObjectURL(blob);
-        link.download = `${(pageName || "pagina-producto").replace(/[^a-z0-9]/gi, '_').toLowerCase()}.html`;
-        link.click();
-        setToast({ msg: "HTML descargado", type: 'success' });
-    };
-
-    const handleExportShopify = async () => {
-        if (!pageContent) return;
-        setIsExportingShopify(true);
-        try {
-            const { files, missing } = await collectSectionExportFiles(pageContent, pageImages, buildPageOptions(), pageLayoutId, pageProductImage || undefined);
-            if (missing.length > 0) {
-                setToast({ msg: `Faltan ${missing.length} imagen(es) por generar: ${missing.slice(0, 3).join(", ")}${missing.length > 3 ? "…" : ""}. Genera o reintenta esas imágenes antes de exportar.`, type: 'error' });
-                return;
-            }
-            const zip = new JSZip();
-            for (const f of files) {
-                if (typeof f.data === "string") zip.file(f.name, f.data);
-                else zip.file(f.name, f.data);
-            }
-            const content = await zip.generateAsync({ type: "blob" });
-            const link = document.createElement("a");
-            link.href = URL.createObjectURL(content);
-            link.download = `${(pageName || "pagina-producto").replace(/[^a-z0-9]/gi, '_').toLowerCase()}_shopify.zip`;
-            link.click();
-            setToast({ msg: "ZIP para Shopify descargado", type: 'success' });
-        } catch (e: any) {
-            setToast({ msg: e.message || "Error exportando a Shopify", type: 'error' });
-        } finally {
-            setIsExportingShopify(false);
-        }
-    };
 
     const handleObjections = async () => {
         if (!objectionProductName.trim()) {
@@ -3711,18 +3600,19 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                 </div>
                 <nav style={{ display: "flex", flexDirection: "column", gap: 6, flex: 1, overflowY: 'auto' }} className="custom-scrollbar">
                     <div className={`nav-item ${activeTab === 'home' ? 'active' : ''}`} onClick={() => { setActiveTab('home'); setActiveProjectId(null); }}><Home size={18} /> Inicio</div>
-                    <div className={`nav-item ${activeTab === 'generator' ? 'active' : ''}`} onClick={() => { setActiveTab('generator'); setActiveProjectId(null); }}><Sparkles size={18} /> Genera Creativos</div>
-                    <div className={`nav-item ${activeTab === 'ugc_generator' ? 'active' : ''}`} onClick={() => { setActiveTab('ugc_generator'); setActiveProjectId(null); }}><Sparkles size={18} /> UGC Image Generator <span className="nav-badge">HOT</span></div>
-                    <div className={`nav-item ${activeTab === 'wa_reviews' ? 'active' : ''}`} onClick={() => { setActiveTab('wa_reviews'); setActiveProjectId(null); }}><MessageSquare size={18} /> WhatsApp Reviews AI <span className="nav-badge">NUEVO</span></div>
-                    <div className={`nav-item ${activeTab === 'review_photos' ? 'active' : ''}`} onClick={() => { setActiveTab('review_photos'); setActiveProjectId(null); }}><Award size={18} /> Fotos de Reseña <span className="nav-badge">NUEVO</span></div>
+                    <div className={`nav-item ${activeTab === 'brand_kit' ? 'active' : ''}`} onClick={() => setActiveTab('brand_kit')}><Palette size={18} /> Kit de marca {activeBusiness && !activeKit && <span className="nav-badge">Crear</span>}</div>
+                    <div className={`nav-item ${activeTab === 'generator' ? 'active' : ''}`} onClick={() => { setActiveTab('generator'); setActiveProjectId(null); }}><Sparkles size={18} /> Genera Creativos <span className="nav-badge">PRO</span></div>
+                    <div className={`nav-item ${activeTab === 'paginas' ? 'active' : ''}`} onClick={() => { setActiveTab('paginas'); setActiveProjectId(null); }}><Globe size={18} /> Página de Producto <span className="nav-badge">PRO</span></div>
+                    <div className={`nav-item ${activeTab === 'ugc_generator' ? 'active' : ''}`} onClick={() => { setActiveTab('ugc_generator'); setActiveProjectId(null); }}><Sparkles size={18} /> UGC Image Generator</div>
+                    <div className={`nav-item ${activeTab === 'wa_reviews' ? 'active' : ''}`} onClick={() => { setActiveTab('wa_reviews'); setActiveProjectId(null); }}><MessageSquare size={18} /> WhatsApp Reviews AI</div>
+                    <div className={`nav-item ${activeTab === 'review_photos' ? 'active' : ''}`} onClick={() => { setActiveTab('review_photos'); setActiveProjectId(null); }}><Award size={18} /> Fotos de Reseña</div>
                     <div className={`nav-item ${activeTab === 'landing' ? 'active' : ''}`} onClick={() => { setActiveTab('landing'); setActiveProjectId(null); }}><Layout size={18} /> Generar Landing Page</div>
                     <div className={`nav-item ${activeTab === 'logo_generator' ? 'active' : ''}`} onClick={() => setActiveTab('logo_generator')}><Sparkles size={18} /> Generar Logo</div>
                     <div className={`nav-item ${activeTab === 'photo_studio' ? 'active' : ''}`} onClick={() => setActiveTab('photo_studio')}><Camera size={18} /> Photo Studio</div>
-                    <div className={`nav-item ${activeTab === 'research' ? 'active' : ''}`} onClick={() => setActiveTab('research')}><Search size={18} /> Investigación de Producto <span className="nav-badge">NUEVO</span></div>
-                    <div className={`nav-item ${activeTab === 'objections' ? 'active' : ''}`} onClick={() => setActiveTab('objections')}><ShieldOff size={18} /> Destructor de Objeciones <span className="nav-badge">PRO</span></div>
-                    <div className={`nav-item ${activeTab === 'angulos' ? 'active' : ''}`} onClick={() => { setActiveTab('angulos'); setActiveProjectId(null); }}><TrendingUp size={18} /> Buscar Ángulos <span className="nav-badge">NUEVO</span></div>
-                    <div className={`nav-item ${activeTab === 'comparador' ? 'active' : ''}`} onClick={() => { setActiveTab('comparador'); setActiveProjectId(null); }}><Target size={18} /> Comparar Productos <span className="nav-badge">NUEVO</span></div>
-                    <div className={`nav-item ${activeTab === 'paginas' ? 'active' : ''}`} onClick={() => { setActiveTab('paginas'); setActiveProjectId(null); }}><Globe size={18} /> Páginas de Producto <span className="nav-badge">NUEVO</span></div>
+                    <div className={`nav-item ${activeTab === 'research' ? 'active' : ''}`} onClick={() => setActiveTab('research')}><Search size={18} /> Investigación de Producto</div>
+                    <div className={`nav-item ${activeTab === 'objections' ? 'active' : ''}`} onClick={() => setActiveTab('objections')}><ShieldOff size={18} /> Destructor de Objeciones</div>
+                    <div className={`nav-item ${activeTab === 'angulos' ? 'active' : ''}`} onClick={() => { setActiveTab('angulos'); setActiveProjectId(null); }}><TrendingUp size={18} /> Buscar Ángulos</div>
+                    <div className={`nav-item ${activeTab === 'comparador' ? 'active' : ''}`} onClick={() => { setActiveTab('comparador'); setActiveProjectId(null); }}><Target size={18} /> Comparar Productos</div>
 
 
                     <div className={`nav-item ${activeTab === 'library' ? 'active' : ''}`} onClick={() => setActiveTab('library')}><Bookmark size={18} /> Mi Biblioteca</div>
@@ -3733,6 +3623,47 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                     <div className={`nav-item ${activeTab === 'community' ? 'active' : ''}`} onClick={() => setActiveTab('community')}><Users size={18} /> Comunidad</div>
                     <div className={`nav-item ${activeTab === 'settings' ? 'active' : ''}`} onClick={() => setActiveTab('settings')}><Settings size={18} /> Configuración</div>
                 </nav>
+
+                {/* Proyecto activo (negocio) + selector */}
+                {user && activeBusiness && (
+                    <div style={{ position: "relative", margin: "16px 0 12px" }}>
+                        <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", color: "#6B7280", padding: "0 4px 6px" }}>PROYECTO</div>
+                        <button onClick={() => setShowBusinessMenu(v => !v)} style={{ width: "100%", display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", background: "rgba(110,56,247,0.08)", border: "1px solid rgba(110,56,247,0.25)", borderRadius: 14, color: "#fff", cursor: "pointer", textAlign: "left" }}>
+                            <div style={{ width: 34, height: 34, borderRadius: 10, flex: "none", background: activeKit?.logo ? "#fff" : (activeKit?.colors.primary || "#6E38F7"), display: "grid", placeItems: "center", overflow: "hidden", fontWeight: 900, fontSize: 15 }}>
+                                {activeKit?.logo ? <img src={activeKit.logo} alt="" style={{ width: "90%", height: "90%", objectFit: "contain" }} /> : activeBusiness.name.slice(0, 1).toUpperCase()}
+                            </div>
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                                <div style={{ fontSize: 14, fontWeight: 800, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", fontFamily: activeKit ? `"${activeKit.headingFont}", sans-serif` : undefined }}>{activeBusiness.name}</div>
+                                <div style={{ fontSize: 10, color: activeKit ? "#3DD68C" : "#A6A8B6" }}>{activeKit ? "Kit de marca activo" : "Sin kit de marca"}</div>
+                            </div>
+                            <ChevronDown size={16} style={{ transform: showBusinessMenu ? "rotate(180deg)" : undefined, transition: "0.2s", color: "#A6A8B6" }} />
+                        </button>
+                        {showBusinessMenu && <div onClick={() => setShowBusinessMenu(false)} style={{ position: "fixed", inset: 0, zIndex: 40 }} />}
+                        {showBusinessMenu && (
+                            <div style={{ position: "absolute", bottom: "calc(100% + 6px)", left: 0, right: 0, background: "#101216", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 14, padding: 6, zIndex: 50, boxShadow: "0 18px 40px rgba(0,0,0,0.5)", maxHeight: 340, overflowY: "auto" }} className="custom-scrollbar">
+                                {businesses.map(b => {
+                                    const k = acceptedKit(b);
+                                    return (
+                                        <div key={b.id} onClick={() => switchBusiness(b.id)} style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 10px", borderRadius: 10, cursor: "pointer", background: b.id === activeBusinessId ? "rgba(110,56,247,0.12)" : "transparent" }}>
+                                            <div style={{ width: 26, height: 26, borderRadius: 8, flex: "none", background: k?.logo ? "#fff" : (k?.colors.primary || "#2A2D36"), display: "grid", placeItems: "center", overflow: "hidden", fontSize: 12, fontWeight: 900 }}>
+                                                {k?.logo ? <img src={k.logo} alt="" style={{ width: "90%", height: "90%", objectFit: "contain" }} /> : b.name.slice(0, 1).toUpperCase()}
+                                            </div>
+                                            <span style={{ flex: 1, fontSize: 13, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{b.name}</span>
+                                            {b.id === activeBusinessId && <CheckCircle2 size={14} color="#A084FF" />}
+                                            {businesses.length > 1 && <button title="Eliminar proyecto" onClick={(e) => { e.stopPropagation(); deleteBusiness(b.id); }} style={{ background: "none", border: "none", color: "#4B5563", cursor: "pointer", padding: 2 }}><Trash2 size={13} /></button>}
+                                        </div>
+                                    );
+                                })}
+                                <div onClick={() => { setShowBusinessMenu(false); setShowNewBusinessModal(true); }} style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px", borderRadius: 10, cursor: "pointer", color: "#A084FF", fontWeight: 800, fontSize: 13, borderTop: "1px solid rgba(255,255,255,0.06)", marginTop: 4 }}>
+                                    <Plus size={15} /> Nuevo proyecto
+                                </div>
+                                <div style={{ fontSize: 10, color: "#6B7280", padding: "4px 10px 6px" }}>
+                                    {cloudState === "ok" ? "☁️ Guardado en la nube" : cloudState === "syncing" ? "Sincronizando…" : cloudState === "no-session" ? "Solo en este navegador: cierra sesión y vuelve a entrar para guardar en la nube" : cloudState === "no-table" ? "Solo en este navegador (falta crear la tabla en Supabase)" : "Solo en este navegador"}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                )}
 
                 {user && (
                     <div style={{ padding: "16px", background: "rgba(255,255,255,0.02)", borderRadius: 16, marginBottom: 24, display: "flex", alignItems: "center", gap: 12, border: "1px solid rgba(255,255,255,0.05)" }}>
@@ -3748,7 +3679,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                 <div style={{ marginTop: "auto", display: "flex", flexDirection: "column", gap: 16 }}>
                     <button onClick={() => { setTempApiKey(apiKey); setShowApiModal(true); }} style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "#A6A8B6", padding: "12px 24px", borderRadius: 100, fontSize: 13, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}><Key size={14} /> Configuración API</button>
                     <button
-                        onClick={() => { localStorage.removeItem("clickads_user"); router.push("/login"); }}
+                        onClick={async () => { localStorage.removeItem("clickads_user"); try { await supabase.auth.signOut(); } catch { } router.push("/login"); }}
                         style={{ color: "#6B6E7B", background: "none", border: "none", fontSize: 13, fontWeight: 600, display: "flex", alignItems: "center", gap: 8, padding: "0 24px", cursor: "pointer", textAlign: "left" }}
                     >
                         <LogOut size={14} /> Cerrar Sesión
@@ -3758,6 +3689,33 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
 
             {/* Main Content */}
             <main style={{ marginLeft: 300, flex: 1, padding: "40px 20px", overflowX: 'hidden' }}>
+
+                {activeTab === 'brand_kit' && activeBusiness && (
+                    <BrandKitPanel
+                        business={activeBusiness}
+                        apiKey={apiKey}
+                        onSave={saveBrandKit}
+                        notify={(msg, type) => setToast({ msg, type })}
+                        onOpenSettings={() => { setTempApiKey(apiKey); setShowApiModal(true); }}
+                    />
+                )}
+
+                {showNewBusinessModal && (
+                    <div onClick={() => setShowNewBusinessModal(false)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.7)", backdropFilter: "blur(6px)", zIndex: 1000, display: "grid", placeItems: "center", padding: 20 }}>
+                        <div onClick={e => e.stopPropagation()} style={{ width: "100%", maxWidth: 460, background: "#101216", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 24, padding: 32 }}>
+                            <h2 style={{ fontSize: 22, fontWeight: 900, margin: "0 0 6px" }}>Nuevo proyecto</h2>
+                            <p style={{ color: "#A6A8B6", fontSize: 13, margin: "0 0 22px" }}>Cada proyecto es un negocio, con sus productos, creativos y su propio kit de marca.</p>
+                            <label style={{ fontSize: 11, fontWeight: 700, color: "#A6A8B6", letterSpacing: "0.06em" }}>NOMBRE DEL NEGOCIO</label>
+                            <input autoFocus value={newBusinessName} onChange={e => setNewBusinessName(e.target.value)} onKeyDown={e => { if (e.key === "Enter") createBusiness(); }} placeholder="Ej: Plant Power" style={{ width: "100%", margin: "8px 0 16px", background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 12, padding: "12px 14px", color: "#fff", fontSize: 14 }} />
+                            <label style={{ fontSize: 11, fontWeight: 700, color: "#A6A8B6", letterSpacing: "0.06em" }}>¿QUÉ VENDE? (OPCIONAL)</label>
+                            <textarea value={newBusinessDesc} onChange={e => setNewBusinessDesc(e.target.value)} rows={3} placeholder="Ej: proteína vegetal para deportistas" style={{ width: "100%", margin: "8px 0 22px", background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 12, padding: "12px 14px", color: "#fff", fontSize: 14, resize: "vertical", fontFamily: "inherit" }} />
+                            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
+                                <button onClick={() => setShowNewBusinessModal(false)} style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "#fff", padding: "12px 20px", borderRadius: 12, fontWeight: 700, cursor: "pointer" }}>Cancelar</button>
+                                <button onClick={createBusiness} disabled={!newBusinessName.trim()} style={{ background: "#6E38F7", border: "none", color: "#fff", padding: "12px 20px", borderRadius: 12, fontWeight: 800, cursor: "pointer", opacity: newBusinessName.trim() ? 1 : 0.5 }}>Crear proyecto</button>
+                            </div>
+                        </div>
+                    </div>
+                )}
 
                 {/* ===== HOME TAB ===== */}
                 {activeTab === 'home' && (
@@ -3941,21 +3899,21 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                         </div>
                         {!activeProjectId ? (
                             <>
-                                <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 40 }}>Mis Proyectos</h1>
+                                <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 40 }}>Mis productos <span style={{ color: "#A6A8B6", fontWeight: 600, fontSize: 18 }}>· {activeBusiness?.name}</span></h1>
                                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 24 }}>
                                     <div onClick={() => setShowProjectModal(true)} className="project-card" style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, border: "2px dashed rgba(110, 56, 247,0.3)" }}>
-                                        <Plus size={24} /> <span style={{ fontWeight: 800 }}>Nuevo Proyecto</span>
+                                        <Plus size={24} /> <span style={{ fontWeight: 800 }}>Nuevo producto</span>
                                     </div>
-                                    {projects.filter(p => !p.type || p.type === 'ecommerce').map(project => (
+                                    {bizProjects.filter(p => !p.type || p.type === 'ecommerce').map(project => (
                                         <div key={project.id} onClick={() => setActiveProjectId(project.id)} className="project-card">
                                             <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 20 }}>
                                                 <div style={{ display: "flex", gap: 4 }}>
-                                                    <div style={{ width: 32, height: 32, background: project.primaryColor || "#8B5CF6", borderRadius: 8 }} />
-                                                    <div style={{ width: 16, height: 32, background: project.secondaryColor || "#FFFFFF", borderRadius: 4 }} />
+                                                    <div style={{ width: 32, height: 32, background: activeKit?.colors.primary || project.primaryColor || "#8B5CF6", borderRadius: 8 }} />
+                                                    <div style={{ width: 16, height: 32, background: activeKit?.colors.secondary || project.secondaryColor || "#FFFFFF", borderRadius: 4 }} />
                                                 </div>
                                                 <button onClick={(e) => deleteProject(project.id, e)} style={{ background: "none", border: "none", color: "#6B6E7B", cursor: "pointer" }}><Trash2 size={16} /></button>
                                             </div>
-                                            <h3 style={{ fontSize: 18, fontWeight: 800, fontFamily: project.font }}>{project.name}</h3>
+                                            <h3 style={{ fontSize: 18, fontWeight: 800, fontFamily: activeKit ? `"${activeKit.headingFont}"` : project.font }}>{project.name}</h3>
                                             <p style={{ fontSize: 12, color: "#A6A8B6", marginTop: 4 }}>{(project.results || []).filter(r => !r.isLanding).length} creativos</p>
                                         </div>
                                     ))}
@@ -3969,7 +3927,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                         <button onClick={() => updateActiveProject({ results: [], productPreview: "" })} style={{ background: "rgba(239, 68, 68, 0.1)", border: "1px solid rgba(239, 68, 68, 0.2)", color: "#FF6B70", padding: "6px 16px", borderRadius: 100, fontSize: 11, fontWeight: 800, cursor: "pointer" }}>Empezar de nuevo</button>
                                     </div>
                                     <div style={{ textAlign: "right" }}>
-                                        <div style={{ fontSize: 10, fontWeight: 700, opacity: 0.5 }}>PROYECTO ACTIVO</div>
+                                        <div style={{ fontSize: 10, fontWeight: 700, opacity: 0.5 }}>PRODUCTO ACTIVO</div>
                                         <div style={{ fontWeight: 900, fontSize: 24, fontFamily: activeProject?.font, color: activeProject?.primaryColor }}>{activeProject?.name}</div>
                                     </div>
                                 </div>
@@ -4032,7 +3990,12 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                     {!activeProject?.logoPreview && (
                                                         <input type="file" onChange={handleLogoChange} style={{ position: "absolute", inset: 0, opacity: 0, cursor: "pointer", zIndex: 10 }} />
                                                     )}
-                                                    {activeProject?.logoPreview ? (
+                                                    {activeKit && activeProject?.logoPreview ? (
+                                                        <>
+                                                            <img src={activeProject.logoPreview} style={{ width: "100%", height: "100%", objectFit: "contain", padding: 8 }} />
+                                                            <span onClick={() => setActiveTab('brand_kit')} style={{ position: "absolute", left: 8, bottom: 6, fontSize: 9, fontWeight: 800, color: "#3DD68C", cursor: "pointer" }}>LOGO DEL KIT DE MARCA</span>
+                                                        </>
+                                                    ) : activeProject?.logoPreview ? (
                                                         <>
                                                             <img src={activeProject?.logoPreview} style={{ width: "100%", height: "100%", objectFit: "contain", padding: 8 }} />
                                                             <button
@@ -4143,7 +4106,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                         </button>
                                                     ))}
                                                 </div>
-                                                <label style={{ display: "block", fontSize: 12, fontWeight: 800, color: activeProject?.primaryColor, margin: "20px 0 12px" }}>NUEVOS FORMATOS 2027 <span style={{ fontSize: 9, background: "#F59E0B", color: "#fff", padding: "2px 6px", borderRadius: 4, marginLeft: 6, fontWeight: 900 }}>NUEVO</span></label>
+                                                <label style={{ display: "block", fontSize: 12, fontWeight: 800, color: activeProject?.primaryColor, margin: "20px 0 12px" }}>NUEVOS FORMATOS 2027</label>
                                                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 12 }}>
                                                     {ANGULOS_2027.map(ang => (
                                                         <button
@@ -4305,21 +4268,21 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                     <div style={{ width: "100%" }}>
                         {!activeProjectId ? (
                             <>
-                                <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 40 }}>Mis Proyectos (UGC)</h1>
+                                <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 40 }}>Mis productos (UGC) <span style={{ color: "#A6A8B6", fontWeight: 600, fontSize: 18 }}>· {activeBusiness?.name}</span></h1>
                                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 24 }}>
                                     <div onClick={() => setShowProjectModal(true)} className="project-card" style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, border: "2px dashed rgba(110, 56, 247,0.3)" }}>
-                                        <Plus size={24} /> <span style={{ fontWeight: 800 }}>Nuevo Proyecto</span>
+                                        <Plus size={24} /> <span style={{ fontWeight: 800 }}>Nuevo producto</span>
                                     </div>
-                                    {projects.filter(p => !p.type || p.type === 'ecommerce').map(project => (
+                                    {bizProjects.filter(p => !p.type || p.type === 'ecommerce').map(project => (
                                         <div key={project.id} onClick={() => setActiveProjectId(project.id)} className="project-card">
                                             <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 20 }}>
                                                 <div style={{ display: "flex", gap: 4 }}>
-                                                    <div style={{ width: 32, height: 32, background: project.primaryColor || "#8B5CF6", borderRadius: 8 }} />
-                                                    <div style={{ width: 16, height: 32, background: project.secondaryColor || "#FFFFFF", borderRadius: 4 }} />
+                                                    <div style={{ width: 32, height: 32, background: activeKit?.colors.primary || project.primaryColor || "#8B5CF6", borderRadius: 8 }} />
+                                                    <div style={{ width: 16, height: 32, background: activeKit?.colors.secondary || project.secondaryColor || "#FFFFFF", borderRadius: 4 }} />
                                                 </div>
                                                 <button onClick={(e) => deleteProject(project.id, e)} style={{ background: "none", border: "none", color: "#6B6E7B", cursor: "pointer" }}><Trash2 size={16} /></button>
                                             </div>
-                                            <h3 style={{ fontSize: 18, fontWeight: 800, fontFamily: project.font }}>{project.name}</h3>
+                                            <h3 style={{ fontSize: 18, fontWeight: 800, fontFamily: activeKit ? `"${activeKit.headingFont}"` : project.font }}>{project.name}</h3>
                                             <p style={{ fontSize: 12, color: "#A6A8B6", marginTop: 4 }}>{(project.results || []).filter(r => !r.isLanding).length} creativos</p>
                                         </div>
                                     ))}
@@ -4333,7 +4296,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                         <button onClick={() => { setUgcProductImage(null); setUgcResults([]); }} style={{ background: "rgba(239, 68, 68, 0.1)", border: "1px solid rgba(239, 68, 68, 0.2)", color: "#FF6B70", padding: "6px 16px", borderRadius: 100, fontSize: 11, fontWeight: 800, cursor: "pointer" }}>Empezar de nuevo</button>
                                     </div>
                                     <div style={{ textAlign: "right" }}>
-                                        <div style={{ fontSize: 10, fontWeight: 700, opacity: 0.5 }}>PROYECTO ACTIVO UGC</div>
+                                        <div style={{ fontSize: 10, fontWeight: 700, opacity: 0.5 }}>PRODUCTO ACTIVO UGC</div>
                                         <div style={{ fontWeight: 900, fontSize: 24, fontFamily: activeProject?.font, color: activeProject?.primaryColor }}>{activeProject?.name}</div>
                                     </div>
                                 </div>
@@ -4719,21 +4682,21 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                     <div style={{ width: "100%" }}>
                         {!activeProjectId ? (
                             <>
-                                <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 40 }}>Mis Proyectos (Reseñas)</h1>
+                                <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 40 }}>Mis productos (Reseñas) <span style={{ color: "#A6A8B6", fontWeight: 600, fontSize: 18 }}>· {activeBusiness?.name}</span></h1>
                                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 24 }}>
                                     <div onClick={() => setShowProjectModal(true)} className="project-card" style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, border: "2px dashed rgba(245,158,11,0.3)" }}>
-                                        <Plus size={24} /> <span style={{ fontWeight: 800 }}>Nuevo Proyecto</span>
+                                        <Plus size={24} /> <span style={{ fontWeight: 800 }}>Nuevo producto</span>
                                     </div>
-                                    {projects.filter(p => !p.type || p.type === 'ecommerce').map(project => (
+                                    {bizProjects.filter(p => !p.type || p.type === 'ecommerce').map(project => (
                                         <div key={project.id} onClick={() => setActiveProjectId(project.id)} className="project-card">
                                             <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 20 }}>
                                                 <div style={{ display: "flex", gap: 4 }}>
-                                                    <div style={{ width: 32, height: 32, background: project.primaryColor || "#8B5CF6", borderRadius: 8 }} />
-                                                    <div style={{ width: 16, height: 32, background: project.secondaryColor || "#FFFFFF", borderRadius: 4 }} />
+                                                    <div style={{ width: 32, height: 32, background: activeKit?.colors.primary || project.primaryColor || "#8B5CF6", borderRadius: 8 }} />
+                                                    <div style={{ width: 16, height: 32, background: activeKit?.colors.secondary || project.secondaryColor || "#FFFFFF", borderRadius: 4 }} />
                                                 </div>
                                                 <button onClick={(e) => deleteProject(project.id, e)} style={{ background: "none", border: "none", color: "#6B6E7B", cursor: "pointer" }}><Trash2 size={16} /></button>
                                             </div>
-                                            <h3 style={{ fontSize: 18, fontWeight: 800, fontFamily: project.font }}>{project.name}</h3>
+                                            <h3 style={{ fontSize: 18, fontWeight: 800, fontFamily: activeKit ? `"${activeKit.headingFont}"` : project.font }}>{project.name}</h3>
                                             <p style={{ fontSize: 12, color: "#A6A8B6", marginTop: 4 }}>{(project.results || []).filter(r => !r.isLanding).length} creativos</p>
                                         </div>
                                     ))}
@@ -4747,7 +4710,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                         <button onClick={() => { setReviewPhotoProductImage(null); setReviewPhotoResults([]); }} style={{ background: "rgba(239, 68, 68, 0.1)", border: "1px solid rgba(239, 68, 68, 0.2)", color: "#FF6B70", padding: "6px 16px", borderRadius: 100, fontSize: 11, fontWeight: 800, cursor: "pointer" }}>Empezar de nuevo</button>
                                     </div>
                                     <div style={{ textAlign: "right" }}>
-                                        <div style={{ fontSize: 10, fontWeight: 700, opacity: 0.5 }}>PROYECTO ACTIVO</div>
+                                        <div style={{ fontSize: 10, fontWeight: 700, opacity: 0.5 }}>PRODUCTO ACTIVO</div>
                                         <div style={{ fontWeight: 900, fontSize: 24, fontFamily: activeProject?.font, color: activeProject?.primaryColor }}>{activeProject?.name}</div>
                                     </div>
                                 </div>
@@ -5398,10 +5361,10 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                         <div style={{ width: "100%" }}>
                             <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 40 }}>Mi Biblioteca</h1>
 
-                            {library.length > 0 && (
+                            {bizLibrary.length > 0 && (
                                 <div style={{ display: "flex", gap: 8, marginBottom: 32, overflowX: "auto", paddingBottom: 8 }}>
                                     <div className={`community-cat ${libProjectFilter === 'all' ? 'active' : ''}`} onClick={() => setLibProjectFilter('all')}>Todos</div>
-                                    {Array.from(new Set(library.map(ad => ad.projectName))).map(pName => (
+                                    {Array.from(new Set(bizLibrary.map(ad => ad.projectName))).map(pName => (
                                         <div key={pName} className={`community-cat ${libProjectFilter === pName ? 'active' : ''}`} onClick={() => setLibProjectFilter(pName)}>
                                             {pName}
                                         </div>
@@ -5410,7 +5373,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                             )}
 
                             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: 24 }}>
-                                {library.filter(ad => libProjectFilter === 'all' || ad.projectName === libProjectFilter).map(ad => (
+                                {bizLibrary.filter(ad => libProjectFilter === 'all' || ad.projectName === libProjectFilter).map(ad => (
                                     <div key={ad.id} className="glass-card" style={{ padding: 12, position: "relative" }}>
                                         <div style={{ position: "absolute", top: 20, right: 20, display: "flex", gap: 8, zIndex: 10 }}>
                                             <button onClick={() => removeFromLibrary(ad.id)} style={{ background: "rgba(239, 68, 68, 0.2)", border: "none", color: "#FF6B70", width: 32, height: 32, borderRadius: 10, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}><Trash2 size={14} /></button>
@@ -5521,6 +5484,22 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                 <Download /> DESCARGAR ESTE LOGO
                                             </button>
                                         )}
+                                        {!isGeneratingLogo && finalLogo && activeBusiness && (
+                                            <button
+                                                onClick={async () => {
+                                                    try {
+                                                        const logo = await toPngDataUrl(finalLogo);
+                                                        const base = activeBusiness.brandKit || emptyKit();
+                                                        saveBrandKit({ ...base, logo, updatedAt: Date.now() });
+                                                        setToast({ msg: base.status === "accepted" ? `Logo actualizado en el kit de ${activeBusiness.name}` : `Logo guardado en el kit de ${activeBusiness.name}. Revisa y acepta el kit.`, type: 'success' });
+                                                        if (base.status !== "accepted") setActiveTab('brand_kit');
+                                                    } catch (e: any) { setToast({ msg: e.message, type: 'error' }); }
+                                                }}
+                                                style={{ width: "100%", marginTop: 12, background: "rgba(110,56,247,0.12)", border: "1px solid rgba(110,56,247,0.35)", color: "#fff", height: 52, borderRadius: 16, fontSize: 15, fontWeight: 800, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}
+                                            >
+                                                <Palette size={18} /> USAR EN EL KIT DE MARCA DE {activeBusiness.name.toUpperCase()}
+                                            </button>
+                                        )}
                                     </div>
 
                                     <div className="glass-card" style={{ padding: 40, minHeight: 400 }}>
@@ -5587,18 +5566,18 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                             </div>
                             {!activeProjectId ? (
                                 <>
-                                    <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 40 }}>Mis Proyectos (Landing)</h1>
+                                    <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 40 }}>Mis productos (Landing) <span style={{ color: "#A6A8B6", fontWeight: 600, fontSize: 18 }}>· {activeBusiness?.name}</span></h1>
                                     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 24 }}>
                                         <div onClick={() => setShowProjectModal(true)} className="project-card" style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, border: "2px dashed rgba(110, 56, 247,0.3)" }}>
-                                            <Plus size={24} /> <span style={{ fontWeight: 800 }}>Nuevo Proyecto</span>
+                                            <Plus size={24} /> <span style={{ fontWeight: 800 }}>Nuevo producto</span>
                                         </div>
-                                        {projects.map(project => (
+                                        {bizProjects.map(project => (
                                             <div key={project.id} onClick={() => setActiveProjectId(project.id)} className="project-card" style={{ cursor: "pointer" }}>
                                                 <div style={{ display: "flex", gap: 4, marginBottom: 20 }}>
-                                                    <div style={{ width: 32, height: 32, background: project.primaryColor || "#8B5CF6", borderRadius: 8 }} />
-                                                    <div style={{ width: 16, height: 32, background: project.secondaryColor || "#FFFFFF", borderRadius: 4 }} />
+                                                    <div style={{ width: 32, height: 32, background: activeKit?.colors.primary || project.primaryColor || "#8B5CF6", borderRadius: 8 }} />
+                                                    <div style={{ width: 16, height: 32, background: activeKit?.colors.secondary || project.secondaryColor || "#FFFFFF", borderRadius: 4 }} />
                                                 </div>
-                                                <h3 style={{ fontSize: 18, fontWeight: 800, fontFamily: project.font }}>{project.name}</h3>
+                                                <h3 style={{ fontSize: 18, fontWeight: 800, fontFamily: activeKit ? `"${activeKit.headingFont}"` : project.font }}>{project.name}</h3>
                                                 <p style={{ fontSize: 12, color: "#A6A8B6", marginTop: 4 }}>Seleccionar este proyecto</p>
                                             </div>
                                         ))}
@@ -5612,7 +5591,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                             <h1 style={{ fontSize: 24, fontWeight: 900 }}>Generador de Landing Page</h1>
                                         </div>
                                         <div style={{ textAlign: "right" }}>
-                                            <div style={{ fontSize: 10, fontWeight: 700, opacity: 0.5 }}>PROYECTO ACTIVO</div>
+                                            <div style={{ fontSize: 10, fontWeight: 700, opacity: 0.5 }}>PRODUCTO ACTIVO</div>
                                             <div style={{ fontWeight: 900, fontSize: 24, fontFamily: activeProject?.font, color: activeProject?.primaryColor }}>{activeProject?.name}</div>
                                         </div>
                                     </div>
@@ -5910,7 +5889,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                 <div style={{ flex: 1 }}>
                                     <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 8, display: "flex", alignItems: "center", gap: 12 }}>
                                         <MessageSquare size={28} color="#3DD68C" /> WhatsApp Reviews AI
-                                        <span style={{ fontSize: 10, background: "#3DD68C", color: "#fff", padding: "2px 8px", borderRadius: 10, fontWeight: 900 }}>NUEVO</span>
+                                       
                                     </h1>
                                     <p style={{ color: "#A6A8B6", fontSize: 14, margin: 0 }}>
                                         Genera capturas de pantalla de WhatsApp hiperrealistas con reseñas de clientes para usar en anuncios, landing pages y redes sociales.
@@ -6793,159 +6772,36 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
 
                 {activeTab === 'paginas' && (
                     <div style={{ width: "100%" }} className="anim-in">
-                        {!activePageId && !pageContent ? (
-                            <>
-                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 32 }}>
-                                    <div>
-                                        <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 8, display: "flex", alignItems: "center", gap: 12 }}><Globe size={28} color="#A084FF" /> Páginas de Producto</h1>
-                                        <p style={{ color: "#A6A8B6" }}>Página de producto completa con 10 estructuras, edición por IA y export a Shopify.</p>
-                                    </div>
-                                </div>
-                                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 24 }}>
-                                    <div onClick={handleNewPageProject} className="project-card" style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, border: "2px dashed rgba(160, 132, 255,0.3)", cursor: "pointer" }}>
-                                        <Plus size={24} /> <span style={{ fontWeight: 800 }}>Nueva página</span>
-                                    </div>
-                                    {pageProjects.map((p) => (
-                                        <div key={p.id} className="project-card" style={{ cursor: "pointer", position: "relative" }}>
-                                            <div onClick={() => handleOpenPageProject(p.id)}>
-                                                <div style={{ width: 32, height: 32, background: p.color || "#A084FF", borderRadius: 8, marginBottom: 16 }} />
-                                                <h3 style={{ fontSize: 16, fontWeight: 800 }}>{p.name}</h3>
-                                                <p style={{ fontSize: 11, color: "#A6A8B6", marginTop: 4 }}>{p.date}</p>
-                                            </div>
-                                            <button onClick={() => handleDeletePageProject(p.id)} style={{ position: "absolute", top: 12, right: 12, background: "rgba(0,0,0,0.3)", border: "none", borderRadius: 8, padding: 6, cursor: "pointer", color: "#FF6B70" }}><Trash2 size={14} /></button>
-                                        </div>
-                                    ))}
-                                </div>
-                            </>
-                        ) : (
-                            <div>
-                                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 24, alignItems: "center" }}>
-                                    <button onClick={handleNewPageProject} style={{ color: "#A6A8B6", background: "none", border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: 8, fontWeight: 700 }}><ArrowLeft size={16} /> Mis páginas</button>
-                                    <div style={{ display: "flex", gap: 10 }}>
-                                        <button className="btn-primary" style={{ background: "rgba(255,255,255,0.05)", border: "1px solid #A084FF", color: "#A084FF" }} onClick={handleSavePageProject} disabled={!pageContent}><Save size={16} /> Guardar</button>
-                                        <button className="btn-primary" style={{ background: "rgba(255,255,255,0.05)", border: "1px solid #A084FF", color: "#A084FF" }} onClick={handleDownloadPageHTML} disabled={!pageContent}><Download size={16} /> HTML</button>
-                                        <button className="btn-primary" onClick={handleExportShopify} disabled={!pageContent || isExportingShopify}>{isExportingShopify ? <Loader2 className="animate-spin" size={16} /> : <><Download size={16} /> Exportar Shopify</>}</button>
-                                    </div>
-                                </div>
-
-                                <div style={{ display: "grid", gridTemplateColumns: "400px 1fr", gap: 32, alignItems: "start" }}>
-                                    <div className="glass-card" style={{ padding: 32, display: "flex", flexDirection: "column", gap: 20 }}>
-                                        <div>
-                                            <label style={{ display: "block", fontSize: 11, fontWeight: 900, color: "#A084FF", marginBottom: 10, textTransform: "uppercase" }}>Producto</label>
-                                            <input className="input-field" placeholder="Nombre del producto" value={pageName} onChange={(e) => setPageName(e.target.value)} />
-                                        </div>
-                                        <div>
-                                            <label style={{ display: "block", fontSize: 11, fontWeight: 900, color: "#A084FF", marginBottom: 10, textTransform: "uppercase" }}>Ángulo de venta</label>
-                                            <textarea className="input-field" style={{ height: 70 }} placeholder="Ej: viene de 'Usar este ángulo' en Buscar Ángulos" value={pageAngle} onChange={(e) => setPageAngle(e.target.value)} />
-                                        </div>
-                                        <div>
-                                            <label style={{ display: "block", fontSize: 11, fontWeight: 900, color: "#A084FF", marginBottom: 10, textTransform: "uppercase" }}>Hechos reales (opcional)</label>
-                                            <textarea className="input-field" style={{ height: 70 }} placeholder="Ingredientes, garantía real, tiempos de envío..." value={pageFacts} onChange={(e) => setPageFacts(e.target.value)} />
-                                        </div>
-                                        <div style={{ border: "2px dashed rgba(255,255,255,0.1)", borderRadius: 16, height: 140, position: "relative", overflow: "hidden" }}>
-                                            <input type="file" accept="image/*" onChange={handlePageProductPhotoChange} style={{ position: "absolute", inset: 0, opacity: 0, cursor: "pointer", zIndex: 10 }} />
-                                            {pageProductImage ? <img src={pageProductImage} style={{ width: "100%", height: "100%", objectFit: "contain" }} /> : <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", height: "100%", gap: 8, opacity: 0.3 }}><UploadCloud /><span>Sube la foto del producto</span></div>}
-                                        </div>
-                                        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-                                            <input className="input-field" placeholder="Precio (ej: 89900)" value={pagePrice} onChange={(e) => setPagePrice(e.target.value)} />
-                                            <input className="input-field" placeholder="Precio tachado (opcional)" value={pageComparePrice} onChange={(e) => setPageComparePrice(e.target.value)} />
-                                        </div>
-                                        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-                                            <input className="input-field" placeholder="Oferta (opcional)" value={pageOffer} onChange={(e) => setPageOffer(e.target.value)} />
-                                            <select className="input-field" value={pageLang} onChange={(e) => setPageLang(e.target.value)}>
-                                                <option>Español</option><option>Inglés</option><option>Portugués</option>
-                                            </select>
-                                        </div>
-                                        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-                                            <select className="input-field" value={pageCtaMode} onChange={(e) => setPageCtaMode(e.target.value as any)}>
-                                                <option value="wa">Botón a WhatsApp</option><option value="url">Botón a un link</option>
-                                            </select>
-                                            <input className="input-field" placeholder={pageCtaMode === 'wa' ? "Número con indicativo" : "https://..."} value={pageCtaValue} onChange={(e) => setPageCtaValue(e.target.value)} />
-                                        </div>
-                                        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10 }}>
-                                            <div><label style={{ fontSize: 10, color: "#6B7280" }}>Color 1</label><input type="color" value={pageColor} onChange={(e) => setPageColor(e.target.value)} style={{ width: "100%", height: 36, border: "none", borderRadius: 8, background: "none" }} /></div>
-                                            <div><label style={{ fontSize: 10, color: "#6B7280" }}>Color 2</label><input type="color" value={pageColor2} onChange={(e) => setPageColor2(e.target.value)} style={{ width: "100%", height: 36, border: "none", borderRadius: 8, background: "none" }} /></div>
-                                            <div><label style={{ fontSize: 10, color: "#6B7280" }}>Color 3</label><input type="color" value={pageColor3} onChange={(e) => setPageColor3(e.target.value)} style={{ width: "100%", height: 36, border: "none", borderRadius: 8, background: "none" }} /></div>
-                                        </div>
-                                        <button className="btn-primary" style={{ width: "100%", justifyContent: "center", height: 56, background: "#A084FF" }} onClick={handleGeneratePageContent} disabled={isPageContentLoading || isPageImagesLoading}>
-                                            {isPageContentLoading ? <Loader2 className="animate-spin" /> : <><Sparkles /> {pageContent ? "Regenerar contenido" : "Generar página con IA"}</>}
-                                        </button>
-                                        {isPageImagesLoading && <p style={{ fontSize: 12, color: "#A084FF", textAlign: "center" }}>{pageImageProgress}</p>}
-
-                                        {pageContent && (
-                                            <div>
-                                                <label style={{ display: "block", fontSize: 11, fontWeight: 900, color: "#A084FF", margin: "12px 0 10px", textTransform: "uppercase" }}>Estructura ({LAYOUTS.length} disponibles)</label>
-                                                <div style={{ display: "flex", flexDirection: "column", gap: 8, maxHeight: 280, overflowY: "auto" }}>
-                                                    {LAYOUTS.map(l => (
-                                                        <button key={l.id} onClick={() => setPageLayoutId(l.id)} style={{ textAlign: "left", padding: 12, borderRadius: 12, cursor: "pointer", border: pageLayoutId === l.id ? "2px solid #EC4899" : "1px solid rgba(255,255,255,0.08)", background: pageLayoutId === l.id ? "rgba(236,72,153,0.08)" : "transparent", color: "#fff" }}>
-                                                            <div style={{ fontWeight: 800, fontSize: 13 }}>{l.name}</div>
-                                                            <div style={{ fontSize: 11, color: "#A6A8B6" }}>{l.best}</div>
-                                                        </button>
-                                                    ))}
-                                                </div>
-                                            </div>
-                                        )}
-                                    </div>
-
-                                    <div>
-                                        {pageContent ? (
-                                            <>
-                                                <div style={{ display: "flex", justifyContent: "center", marginBottom: 20 }}>
-                                                    <div style={{ width: 390, maxWidth: "100%", border: "8px solid #111", borderRadius: 32, overflow: "hidden", background: "#fff" }}>
-                                                        <iframe
-                                                            title="Vista previa"
-                                                            style={{ width: "100%", height: 700, border: 0 }}
-                                                            srcDoc={(() => { const { css, html } = buildProductPageHTML(pageContent, pageImages, buildPageOptions(), pageLayoutId); return `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0}${css}</style></head><body>${html}</body></html>`; })()}
-                                                        />
-                                                    </div>
-                                                </div>
-                                                <div className="glass-card" style={{ padding: 24 }}>
-                                                    <h3 style={{ fontSize: 16, fontWeight: 800, marginBottom: 16 }}>Secciones de esta estructura</h3>
-                                                    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                                                        {layoutOf(pageLayoutId).order.map((key) => (
-                                                            <div key={key} style={{ border: "1px solid rgba(255,255,255,0.06)", borderRadius: 12, padding: 14 }}>
-                                                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                                                                    <span style={{ fontWeight: 700, fontSize: 13 }}>{SECNAME[key] || key}</span>
-                                                                    <div style={{ display: "flex", gap: 8 }}>
-                                                                        {getImageSlots(pageContent).some(s => key === 'pain' ? s.key === 'pain' : key === 'lhero' ? s.key === 'hero' : key === 'timeline' ? s.key === 'timeline' : key === 'benefits_grid' ? s.key === 'benefits' : key === 'final' ? s.key === 'final' : key === 'signals' ? s.key.startsWith('sig') : key === 'tried' ? s.key.startsWith('tr') : false) && (
-                                                                            <button onClick={() => { const slot = getImageSlots(pageContent).find(s => key === 'pain' ? s.key === 'pain' : key === 'lhero' ? s.key === 'hero' : key === 'timeline' ? s.key === 'timeline' : key === 'benefits_grid' ? s.key === 'benefits' : key === 'final' ? s.key === 'final' : s.key.startsWith(key === 'signals' ? 'sig' : 'tr')); if (slot) handleRetryPageImage(slot.key); }} style={{ background: "none", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, padding: "4px 10px", fontSize: 11, color: "#A6A8B6", cursor: "pointer" }}>↻ Reintentar imagen</button>
-                                                                        )}
-                                                                        <button onClick={() => setEditingSectionKey(editingSectionKey === key ? null : key)} style={{ background: "none", border: "1px solid #A084FF", borderRadius: 8, padding: "4px 10px", fontSize: 11, color: "#A084FF", cursor: "pointer" }}>Modificar</button>
-                                                                    </div>
-                                                                </div>
-                                                                {editingSectionKey === key && (
-                                                                    <div style={{ marginTop: 10, display: "flex", gap: 8 }}>
-                                                                        <input className="input-field" placeholder="¿Qué debería cambiar en esta sección?" value={editSectionInstruction} onChange={(e) => setEditSectionInstruction(e.target.value)} style={{ marginBottom: 0 }} />
-                                                                        <button className="btn-primary" style={{ padding: "0 16px" }} disabled={isSectionEditLoading} onClick={() => handleEditSection(key)}>{isSectionEditLoading ? <Loader2 className="animate-spin" size={16} /> : "Aplicar"}</button>
-                                                                    </div>
-                                                                )}
-                                                            </div>
-                                                        ))}
-                                                    </div>
-                                                </div>
-                                            </>
-                                        ) : (
-                                            <div style={{ height: 500, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", color: "rgba(255,255,255,0.15)", textAlign: "center" }}>
-                                                <Globe size={48} style={{ marginBottom: 16 }} />
-                                                <p style={{ fontWeight: 700 }}>Tu página aparecerá aquí</p>
-                                                <p style={{ fontSize: 12, opacity: 0.6, marginTop: 8 }}>Completa el producto y dale a "Generar página con IA".</p>
-                                            </div>
-                                        )}
-                                    </div>
-                                </div>
-                            </div>
-                        )}
+                        <div style={{ marginBottom: 20 }}>
+                            <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 8, display: "flex", alignItems: "center", gap: 12 }}><Globe size={28} color="#A084FF" /> Página de Producto</h1>
+                            <p style={{ color: "#A6A8B6" }}>Página de producto en 1 clic: foto + ángulo, 10 estructuras, packs, edición con IA y exportación a Shopify (tema .zip o sección).</p>
+                        </div>
+                        <iframe
+                            ref={pagesFrameRef}
+                            src="/pagina-producto/index.html"
+                            title="Páginas de Producto"
+                            onLoad={sendToPagesFrame}
+                            style={{ width: "100%", height: "calc(100vh - 170px)", minHeight: 720, border: "1px solid rgba(255,255,255,0.06)", borderRadius: 20, background: "#0C0D11", display: "block" }}
+                        />
                     </div>
                 )}
 
                 {showProjectModal && (
                     <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.8)", backdropFilter: "blur(20px)", zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center" }}>
                         <div className="glass-card" style={{ maxWidth: 600, width: "100%", padding: 40, maxHeight: "90vh", overflowY: "auto" }}>
-                            <h2 style={{ fontSize: 24, fontWeight: 900, marginBottom: 32, textAlign: "center" }}>Configurar Marca</h2>
+                            <h2 style={{ fontSize: 24, fontWeight: 900, marginBottom: 8, textAlign: "center" }}>Nuevo producto</h2>
+                            <p style={{ textAlign: "center", color: "#A6A8B6", fontSize: 13, margin: "0 0 28px" }}>Se guarda dentro del proyecto <b style={{ color: "#fff" }}>{activeBusiness?.name}</b>.</p>
+                            {activeKit && (
+                                <div style={{ display: "flex", alignItems: "center", gap: 12, padding: 14, borderRadius: 14, background: "rgba(61,214,140,0.08)", border: "1px solid rgba(61,214,140,0.25)", marginBottom: 24 }}>
+                                    {activeKit.logo && <img src={activeKit.logo} alt="" style={{ width: 36, height: 36, objectFit: "contain", background: "#fff", borderRadius: 8 }} />}
+                                    <div style={{ flex: 1, fontSize: 13, color: "#D1D5DB" }}>Este producto usará el <b>kit de marca</b> del proyecto: logo, colores y tipografía {activeKit.headingFont}.</div>
+                                    <div style={{ display: "flex", gap: 4 }}>{[activeKit.colors.primary, activeKit.colors.secondary, activeKit.colors.accent].map((c, i) => <span key={i} style={{ width: 16, height: 16, borderRadius: 4, background: c }} />)}</div>
+                                </div>
+                            )}
                             <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
                                 <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                                    <label style={{ fontSize: 11, fontWeight: 900, color: "#6B6E7B", textTransform: "uppercase" }}>Datos de la Marca y Producto</label>
-                                    <input className="input-field" placeholder="Nombre del proyecto / marca..." value={projectNameInput} onChange={(e) => setProjectNameInput(e.target.value)} />
+                                    <label style={{ fontSize: 11, fontWeight: 900, color: "#6B6E7B", textTransform: "uppercase" }}>Datos del Producto</label>
+                                    <input className="input-field" placeholder="Nombre del producto o campaña..." value={projectNameInput} onChange={(e) => setProjectNameInput(e.target.value)} />
                                     <input className="input-field" placeholder="¿Qué producto es? (Ej: Abrigo de Invierno)" value={productNameInput} onChange={(e) => setProductNameInput(e.target.value)} />
                                     <input className="input-field" placeholder="Avatar / Público Ideal (Ej: Dueños de perros, Amantes de la moda...)" value={targetAudienceInput} onChange={(e) => setTargetAudienceInput(e.target.value)} />
                                 </div>
@@ -6968,7 +6824,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                             )}
                                         </div>
                                     </div>
-                                    <div>
+                                    {!activeKit && <div>
                                         <label style={{ display: "block", fontSize: 10, fontWeight: 900, color: "#6B6E7B", marginBottom: 8, textTransform: "uppercase" }}>Logo</label>
                                         <div style={{ height: 100, border: "2px dashed rgba(255,255,255,0.05)", borderRadius: 12, position: "relative", overflow: "hidden", background: "rgba(255,255,255,0.02)" }}>
                                             <input type="file" accept="image/*" onChange={(e) => {
@@ -6985,8 +6841,9 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                 <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", opacity: 0.2 }}><Plus size={20} /></div>
                                             )}
                                         </div>
-                                    </div>
+                                    </div>}
                                 </div>
+                                {!activeKit && <>
                                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
                                     <ColorPicker label="Primario" color={selectedPrimary} onChange={setSelectedPrimary} />
                                     <ColorPicker label="Secundario" color={selectedSecondary} onChange={setSelectedSecondary} />
@@ -6997,9 +6854,10 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                         {GOOGLE_FONTS.map(f => <option key={f} value={f} style={{ fontFamily: f }}>{f}</option>)}
                                     </select>
                                 </div>
+                                </>}
                                 <div style={{ display: "flex", gap: 16, marginTop: 12 }}>
                                     <button onClick={() => setShowProjectModal(false)} style={{ flex: 1, padding: 16, borderRadius: 16, background: "rgba(255,255,255,0.05)", border: "none", color: "#8B8E9C", fontWeight: 900, cursor: "pointer" }}>CANCELAR</button>
-                                    <button onClick={createProject} className="btn-primary" style={{ flex: 2, justifyContent: "center", background: selectedPrimary }}>CREAR PROYECTO</button>
+                                    <button onClick={createProject} className="btn-primary" style={{ flex: 2, justifyContent: "center", background: activeKit?.colors.primary || selectedPrimary }}>CREAR PRODUCTO</button>
                                 </div>
                             </div>
                         </div>

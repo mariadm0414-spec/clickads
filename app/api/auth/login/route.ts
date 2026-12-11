@@ -51,7 +51,13 @@ export async function POST(req: Request) {
                 id: authData.user.id,
                 email: authData.user.email,
                 name: userRecord?.full_name || (authData.user.user_metadata as any)?.full_name || "Usuario",
-            }
+            },
+            // Sesión de Supabase Auth: el navegador la guarda (supabase.auth.setSession)
+            // para leer/escribir sus proyectos en la tabla businesses con RLS.
+            session: authData.session ? {
+                access_token: authData.session.access_token,
+                refresh_token: authData.session.refresh_token,
+            } : null,
         });
 
     } catch (error) {

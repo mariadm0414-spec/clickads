@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Mail, Lock, Loader2, ArrowLeft } from "lucide-react";
+import { supabase } from "@/app/lib/supabase";
 
 export default function LoginPage() {
     const [email, setEmail] = useState("");
@@ -35,6 +36,10 @@ export default function LoginPage() {
 
             if (res.ok) {
                 localStorage.setItem("clickads_user", JSON.stringify(data.user));
+                // Guarda la sesión de Supabase para sincronizar los proyectos en la nube.
+                if (data.session?.access_token && data.session?.refresh_token) {
+                    try { await supabase.auth.setSession(data.session); } catch (e) { console.warn("No se pudo guardar la sesión de Supabase", e); }
+                }
                 // replace (no push): entra directo al dashboard sin dejar el login
                 // en el historial, y ya venía precargado por el prefetch de arriba.
                 router.replace("/dashboard");
