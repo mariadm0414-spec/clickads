@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Sparkles, Mail, Lock, Loader2, ArrowLeft } from "lucide-react";
+import { Mail, Lock, Loader2, ArrowLeft } from "lucide-react";
 
 export default function LoginPage() {
     const [email, setEmail] = useState("");
@@ -49,23 +49,21 @@ export default function LoginPage() {
     };
 
     return (
-        <div style={{ background: "#030303", minHeight: "100vh", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
+        <div style={{ background: "#0C0D11", minHeight: "100vh", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
             <div style={{ maxWidth: 400, width: "100%" }}>
-                <Link href="/" style={{ display: "flex", alignItems: "center", gap: 8, color: "#9CA3AF", textDecoration: "none", marginBottom: 32, fontSize: 14 }}>
+                <Link href="/" style={{ display: "flex", alignItems: "center", gap: 8, color: "#A6A8B6", textDecoration: "none", marginBottom: 32, fontSize: 14 }}>
                     <ArrowLeft size={16} /> Volver al Inicio
                 </Link>
 
                 <div style={{ textAlign: "center", marginBottom: 40 }}>
-                    <div style={{ width: 64, height: 64, background: "rgba(239, 68, 68,0.1)", borderRadius: 16, display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 16px" }}>
-                        <Sparkles size={32} style={{ color: "#EF4444" }} />
-                    </div>
+                    <img src="/brand/isotipo.svg" alt="ClickAds" style={{ width: 64, height: 64, margin: "0 auto 24px", display: "block" }} />
                     <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 8 }}>Únete a ClickAds</h1>
-                    <p style={{ color: "#9CA3AF" }}>Ingresa a tu panel de ClickAds</p>
+                    <p style={{ color: "#A6A8B6" }}>Ingresa a tu panel de ClickAds</p>
                 </div>
 
                 <form onSubmit={handleLogin} style={{ display: "flex", flexDirection: "column", gap: 20 }}>
                     {error && (
-                        <div style={{ padding: "12px 16px", background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.2)", borderRadius: 12, color: "#F87171", fontSize: 14 }}>
+                        <div style={{ padding: "12px 16px", background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.2)", borderRadius: 12, color: "#FF6B70", fontSize: 14 }}>
                             {error}
                         </div>
                     )}
@@ -73,14 +71,14 @@ export default function LoginPage() {
                     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                         <label style={{ fontSize: 14, fontWeight: 600, color: "#D1D5DB" }}>Correo Electrónico</label>
                         <div style={{ position: "relative" }}>
-                            <Mail size={18} style={{ position: "absolute", left: 16, top: "50%", transform: "translateY(-50%)", color: "#6B7280" }} />
+                            <Mail size={18} style={{ position: "absolute", left: 16, top: "50%", transform: "translateY(-50%)", color: "#8B8E9C" }} />
                             <input
                                 required
                                 type="email"
                                 value={email}
                                 onChange={(e) => setEmail(e.target.value)}
                                 placeholder="tu@email.com"
-                                style={{ width: "100%", background: "#0D0D14", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, padding: "14px 14px 14px 48px", color: "#fff", outline: "none" }}
+                                style={{ width: "100%", background: "#101216", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, padding: "14px 14px 14px 48px", color: "#fff", outline: "none" }}
                             />
                         </div>
                     </div>
@@ -88,17 +86,17 @@ export default function LoginPage() {
                     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                         <label style={{ fontSize: 14, fontWeight: 600, color: "#D1D5DB" }}>Contraseña</label>
                         <div style={{ position: "relative" }}>
-                            <Lock size={18} style={{ position: "absolute", left: 16, top: "50%", transform: "translateY(-50%)", color: "#6B7280" }} />
+                            <Lock size={18} style={{ position: "absolute", left: 16, top: "50%", transform: "translateY(-50%)", color: "#8B8E9C" }} />
                             <input
                                 required
                                 type="password"
                                 value={password}
                                 onChange={(e) => setPassword(e.target.value)}
                                 placeholder="••••••••"
-                                style={{ width: "100%", background: "#0D0D14", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, padding: "14px 14px 14px 48px", color: "#fff", outline: "none" }}
+                                style={{ width: "100%", background: "#101216", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, padding: "14px 14px 14px 48px", color: "#fff", outline: "none" }}
                             />
                         </div>
-                        <Link href="/forgot-password" style={{ alignSelf: "flex-end", color: "#9CA3AF", textDecoration: "none", fontSize: 13, marginTop: 4 }}>
+                        <Link href="/forgot-password" style={{ alignSelf: "flex-end", color: "#A6A8B6", textDecoration: "none", fontSize: 13, marginTop: 4 }}>
                             ¿Olvidaste tu contraseña?
                         </Link>
                     </div>
@@ -106,13 +104,13 @@ export default function LoginPage() {
                     <button
                         disabled={isLoading}
                         type="submit"
-                        style={{ background: "#EF4444", color: "#fff", border: "none", padding: 16, borderRadius: 12, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 12 }}
+                        style={{ background: "#6E38F7", color: "#fff", border: "none", padding: 16, borderRadius: 12, fontWeight: 600, boxShadow: "0 12px 32px rgba(110, 56, 247, 0.28)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 12 }}
                     >
                         {isLoading ? <Loader2 size={20} className="animate-spin" /> : "Iniciar Sesión"}
                     </button>
 
-                    <p style={{ textAlign: "center", color: "#9CA3AF", fontSize: 14, marginTop: 8 }}>
-                        ¿Aún no tienes cuenta? <Link href="/signup" style={{ color: "#EF4444", textDecoration: "none", fontWeight: 600 }}>Crea una hoy</Link>
+                    <p style={{ textAlign: "center", color: "#A6A8B6", fontSize: 14, marginTop: 8 }}>
+                        ¿Aún no tienes cuenta? <Link href="/signup" style={{ color: "#A084FF", textDecoration: "none", fontWeight: 600 }}>Crea una hoy</Link>
                     </p>
                 </form>
             </div>

@@ -21,13 +21,13 @@ const WHATSAPP_URL = "https://wa.link/pyi5n8";
 function FaqItem({ q, a }: { q: string; a: string }) {
     const [open, setOpen] = useState(false);
     return (
-        <div style={{ background: "#0D0D14", border: `1px solid ${open ? "rgba(139, 92, 246,0.35)" : "rgba(255,255,255,0.07)"}`, borderRadius: 16, overflow: "hidden", transition: "border-color 0.2s", position: "relative", zIndex: 10 }}>
-            <button onClick={() => setOpen(!open)} style={{ width: "100%", background: "none", border: "none", color: open ? "#A78BFA" : "#fff", fontFamily: "Inter, sans-serif", fontSize: 16, fontWeight: 600, textAlign: "left", padding: "20px 24px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, cursor: "pointer" }}>
+        <div style={{ background: "#101216", border: `1px solid ${open ? "rgba(110, 56, 247,0.35)" : "rgba(255,255,255,0.07)"}`, borderRadius: 16, overflow: "hidden", transition: "border-color 0.2s", position: "relative", zIndex: 10 }}>
+            <button onClick={() => setOpen(!open)} style={{ width: "100%", background: "none", border: "none", color: open ? "#A084FF" : "#fff", fontFamily: "Inter, sans-serif", fontSize: 16, fontWeight: 600, textAlign: "left", padding: "20px 24px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, cursor: "pointer" }}>
                 {q}
-                <Plus size={20} style={{ color: "#8B5CF6", transition: "transform 0.25s", transform: open ? "rotate(45deg)" : "rotate(0deg)" }} />
+                <Plus size={20} style={{ color: "#A084FF", transition: "transform 0.25s", transform: open ? "rotate(45deg)" : "rotate(0deg)" }} />
             </button>
             <div style={{ maxHeight: open ? 300 : 0, overflow: "hidden", transition: "max-height 0.35s ease, padding 0.25s ease", padding: open ? "0 24px 20px" : "0 24px" }}>
-                <p style={{ fontSize: 15, color: "#9CA3AF", lineHeight: 1.75 }}>{a}</p>
+                <p style={{ fontSize: 15, color: "#A6A8B6", lineHeight: 1.75 }}>{a}</p>
             </div>
         </div>
     );
@@ -252,23 +252,23 @@ export default function Home() {
     const prevLanding = () => setLandingIndex((prev) => (prev - 1 + landingImages.length) % landingImages.length);
 
     return (
-        <div style={{ background: "#030303", minHeight: "100vh", color: "#fff", fontFamily: "'Inter', sans-serif", overflowX: "hidden", position: "relative" }}>
+        <div style={{ background: "#0C0D11", minHeight: "100vh", color: "#fff", fontFamily: "'Inter', sans-serif", overflowX: "hidden", position: "relative" }}>
             <GalaxyCanvas />
             <NotificationToast />
             <style>{`
                 @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@1,600&display=swap');
                 * { box-sizing: border-box; margin: 0; padding: 0; }
                 html { scroll-behavior: smooth; }
-                .gradient-text { background: linear-gradient(135deg, #8B5CF6 0%, #A78BFA 50%, #C4B5FD 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-                .btn-primary { background: linear-gradient(135deg, #8B5CF6, #7C3AED); color: #fff; padding: 16px 32px; border-radius: 12px; font-weight: 700; text-decoration: none; display: inline-flex; transition: all 0.25s; align-items: center; gap: 8px; border: none; cursor: pointer; }
-                .btn-primary:hover { transform: translateY(-3px); box-shadow: 0 16px 40px rgba(139, 92, 246,0.5); filter: brightness(1.1); }
-                .btn-cta { font-size: 20px; padding: 24px 48px; border-radius: 20px; box-shadow: 0 0 50px rgba(139, 92, 246,0.4); }
+                .gradient-text { background: #A084FF; -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+                .btn-primary { background: #6E38F7; color: #fff; padding: 16px 32px; border-radius: 12px; font-weight: 700; text-decoration: none; display: inline-flex; transition: all 0.25s; align-items: center; gap: 8px; border: none; cursor: pointer; }
+                .btn-primary:hover { transform: translateY(-3px); box-shadow: 0 16px 40px rgba(110, 56, 247,0.5); filter: brightness(1.1); }
+                .btn-cta { font-size: 20px; padding: 24px 48px; border-radius: 20px; box-shadow: 0 0 50px rgba(110, 56, 247,0.4); }
 
-                .pain-card { background: #120A0A; border: 1px solid rgba(139, 92, 246, 0.2); border-radius: 24px; padding: 32px; transition: all 0.3s; position: relative; z-index: 5; }
-                .pain-card:hover { border-color: rgba(139, 92, 246, 0.4); background: #1A0D0D; }
+                .pain-card { background: #120A0A; border: 1px solid rgba(110, 56, 247, 0.2); border-radius: 24px; padding: 32px; transition: all 0.3s; position: relative; z-index: 5; }
+                .pain-card:hover { border-color: rgba(110, 56, 247, 0.4); background: #1A0D0D; }
 
-                .feature-card { background: #0A0A12; border: 1px solid rgba(139, 92, 246,0.2); border-radius: 24px; padding: 32px; transition: all 0.3s; position: relative; z-index: 5; }
-                .feature-card:hover { border-color: rgba(139, 92, 246,0.4); background: #0E0E18; }
+                .feature-card { background: #0A0A12; border: 1px solid rgba(110, 56, 247,0.2); border-radius: 24px; padding: 32px; transition: all 0.3s; position: relative; z-index: 5; }
+                .feature-card:hover { border-color: rgba(110, 56, 247,0.4); background: #0E0E18; }
 
                 /* Galaxy starfield canvas */
                 #galaxy-canvas { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 0; opacity: 0.6; }
@@ -289,11 +289,11 @@ export default function Home() {
                     bottom: -15px;
                     left: 50%;
                     transform: translateX(-50%);
-                    color: #A78BFA;
+                    color: #A084FF;
                     font-size: 11px;
                     font-weight: 700;
-                    background: rgba(139, 92, 246, 0.15);
-                    border: 1px solid rgba(139, 92, 246, 0.3);
+                    background: rgba(110, 56, 247, 0.15);
+                    border: 1px solid rgba(110, 56, 247, 0.3);
                     padding: 6px 14px;
                     border-radius: 20px;
                     pointer-events: none;
@@ -404,8 +404,8 @@ export default function Home() {
 
             {/* Top Banner */}
             <div style={{ background: "#000", padding: "12px 24px", display: "flex", justifyContent: "center", alignItems: "center", gap: 12, borderBottom: "1px solid rgba(255,255,255,0.05)", zIndex: 1001, position: "relative", flexWrap: "wrap" }}>
-                <span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "#9CA3AF", fontWeight: 500 }}>
-                    <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#EF4444" }}></span>
+                <span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "#A6A8B6", fontWeight: 500 }}>
+                    <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#FF6B70" }}></span>
                     Lanzamiento 2.0 · <strong style={{ color: "#fff" }}>Nano Banana 2 ya disponible</strong>
                 </span>
                 <a href="#precio" style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 100, padding: "4px 12px", fontSize: 12, color: "#fff", textDecoration: "none", fontWeight: 600, transition: "background 0.2s" }} className="hover:bg-white/10">
@@ -414,19 +414,17 @@ export default function Home() {
             </div>
 
             {/* Header */}
-            <nav style={{ position: "sticky", top: 0, left: 0, right: 0, zIndex: 1000, background: "rgba(3,3,3,0.8)", backdropFilter: "blur(20px)", padding: "16px 24px", borderBottom: "1px solid rgba(255, 255, 255,0.05)" }}>
+            <nav style={{ position: "sticky", top: 0, left: 0, right: 0, zIndex: 1000, background: "rgba(12, 13, 17,0.8)", backdropFilter: "blur(20px)", padding: "16px 24px", borderBottom: "1px solid rgba(255, 255, 255,0.05)" }}>
                 <div style={{ maxWidth: 1200, margin: "0 auto", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                        <Image src="/logo.png" alt="ClickADS Logo" width={100} height={32} style={{ height: 32, width: "auto", objectFit: "contain" }} priority />
-                        <span style={{ fontSize: 22, fontWeight: 900, letterSpacing: "-0.04em", color: "#fff" }}>
-                            Click<span style={{ color: "#8B5CF6" }}>Ads</span>
-                        </span>
+                        <img src="/brand/isotipo.svg" alt="" style={{ height: 32, width: 32 }} />
+                        <img src="/brand/logotipo-negativo.png" alt="ClickAds" style={{ height: 25, width: "auto" }} />
                     </div>
                     
 
 
                     <div style={{ display: "flex", gap: 16, alignItems: "center" }}>
-                        <a href="#precio" className="btn-primary" style={{ padding: "10px 24px", fontSize: 14, borderRadius: 100, background: "linear-gradient(90deg, #EC4899, #8B5CF6)", boxShadow: "0 4px 20px rgba(236, 72, 153, 0.4)", whiteSpace: "nowrap" }}>
+                        <a href="#precio" className="btn-primary" style={{ padding: "10px 24px", fontSize: 14, borderRadius: 100, background: "#6E38F7", boxShadow: "0 4px 20px rgba(110, 56, 247, 0.28)", whiteSpace: "nowrap" }}>
                             Quiero mis creativos
                         </a>
                     </div>
@@ -454,7 +452,7 @@ export default function Home() {
 
                 <div style={{ maxWidth: 800, margin: "0 auto", textAlign: "center", position: "relative", zIndex: 2, width: "100%" }}>
                     <div
-                        style={{ border: "1px solid rgba(255,255,255,0.15)", color: "#9CA3AF", fontSize: 11, fontWeight: 700, padding: "8px 24px", borderRadius: 100, display: "inline-flex", alignItems: "center", gap: 8, marginBottom: 40, letterSpacing: "0.1em", textTransform: "uppercase", background: "rgba(0,0,0,0.3)", backdropFilter: "blur(10px)" }}
+                        style={{ border: "1px solid rgba(255,255,255,0.15)", color: "#A6A8B6", fontSize: 11, fontWeight: 700, padding: "8px 24px", borderRadius: 100, display: "inline-flex", alignItems: "center", gap: 8, marginBottom: 40, letterSpacing: "0.1em", textTransform: "uppercase", background: "rgba(0,0,0,0.3)", backdropFilter: "blur(10px)" }}
                     >
                         SISTEMA DE VOLUMEN PARA META ADS
                     </div>
@@ -464,12 +462,12 @@ export default function Home() {
                         Sin diseñador, sin grabar, sin promptear.
                     </h1>
 
-                    <p style={{ fontSize: 18, color: "#9CA3AF", maxWidth: 550, margin: "0 auto 48px", lineHeight: 1.6, fontWeight: 400 }}>
+                    <p style={{ fontSize: 18, color: "#A6A8B6", maxWidth: 550, margin: "0 auto 48px", lineHeight: 1.6, fontWeight: 400 }}>
                         No gana el que hace el anuncio perfecto: gana el que prueba 100 y se queda con el que vende. Cargas tu producto una vez y descargas los 100 anuncios enteros con ángulos de venta distintos, con tu marca, lista para subir a Meta esta tarde.
                     </p>
 
                     <div style={{ display: "flex", gap: 16, justifyContent: "center" }} className="mobile-stack">
-                        <a href="#precio" className="btn-primary btn-cta pulse-btn" style={{ background: "linear-gradient(90deg, #EC4899, #8B5CF6)", borderRadius: 100, padding: "18px 36px", fontSize: 16, fontWeight: 600, boxShadow: "0 0 40px rgba(236, 72, 153,0.4)", display: "inline-flex", alignItems: "center", gap: 8, textDecoration: "none", border: "none" }}>
+                        <a href="#precio" className="btn-primary btn-cta pulse-btn" style={{ background: "#6E38F7", borderRadius: 100, padding: "18px 36px", fontSize: 16, fontWeight: 600, boxShadow: "0 0 40px rgba(160, 132, 255,0.4)", display: "inline-flex", alignItems: "center", gap: 8, textDecoration: "none", border: "none" }}>
                             Quiero mis creativos →
                         </a>
                         <button onClick={() => window.scrollTo({ top: 800, behavior: 'smooth' })} style={{ background: "transparent", border: "1px solid rgba(255,255,255,0.2)", color: "#fff", fontWeight: 600, fontSize: 16, padding: "18px 36px", borderRadius: 100, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 8, transition: "background 0.2s" }} className="hover:bg-white/5">
@@ -484,7 +482,7 @@ export default function Home() {
                 <div style={{ textAlign: "center" }}>
                     <h2 style={{ fontSize: "clamp(32px, 6vw, 48px)", fontWeight: 900, marginBottom: 40 }}>La app por dentro <span className="gradient-text">se ve así:</span></h2>
                     
-                    <div style={{ maxWidth: 800, margin: "0 auto", borderRadius: 32, overflow: "hidden", border: "1px solid rgba(139, 92, 246,0.25)", boxShadow: "0 30px 80px rgba(139, 92, 246,0.2), 0 0 0 1px rgba(139, 92, 246,0.1)", position: "relative", zIndex: 10 }}>
+                    <div style={{ maxWidth: 800, margin: "0 auto", borderRadius: 32, overflow: "hidden", border: "1px solid rgba(110, 56, 247,0.25)", boxShadow: "0 30px 80px rgba(110, 56, 247,0.2), 0 0 0 1px rgba(110, 56, 247,0.1)", position: "relative", zIndex: 10 }}>
                         <div style={{ position: "relative", paddingBottom: "56.25%", height: 0 }}>
                             <iframe
                                 src="https://www.loom.com/embed/ed1a8c2042b94607aaa17c909f3fdb9b"
@@ -508,15 +506,15 @@ export default function Home() {
                     }} className="mobile-grid-1">
                         <div style={{ borderRight: isMobile ? "none" : "1px solid rgba(255, 255, 255, 0.08)", borderBottom: isMobile ? "1px solid rgba(255, 255, 255, 0.08)" : "none", paddingBottom: isMobile ? 20 : 0, paddingTop: isMobile ? 0 : 0 }}>
                             <div style={{ fontSize: "clamp(32px, 5vw, 44px)", fontWeight: 800, color: "#fff", letterSpacing: "-0.02em" }}>+1.100</div>
-                            <div style={{ fontSize: 13, color: "#6B7280", marginTop: 4, textTransform: "uppercase", fontWeight: 700, letterSpacing: "0.05em" }}>usuarios</div>
+                            <div style={{ fontSize: 13, color: "#8B8E9C", marginTop: 4, textTransform: "uppercase", fontWeight: 700, letterSpacing: "0.05em" }}>usuarios</div>
                         </div>
                         <div style={{ borderRight: isMobile ? "none" : "1px solid rgba(255, 255, 255, 0.08)", borderBottom: isMobile ? "1px solid rgba(255, 255, 255, 0.08)" : "none", paddingBottom: isMobile ? 20 : 0, paddingTop: isMobile ? 20 : 0 }}>
                             <div style={{ fontSize: "clamp(32px, 5vw, 44px)", fontWeight: 800, color: "#fff", letterSpacing: "-0.02em" }}>+50.000</div>
-                            <div style={{ fontSize: 13, color: "#6B7280", marginTop: 4, textTransform: "uppercase", fontWeight: 700, letterSpacing: "0.05em" }}>creativos generados</div>
+                            <div style={{ fontSize: 13, color: "#8B8E9C", marginTop: 4, textTransform: "uppercase", fontWeight: 700, letterSpacing: "0.05em" }}>creativos generados</div>
                         </div>
                         <div style={{ paddingTop: isMobile ? 20 : 0 }}>
                             <div style={{ fontSize: "clamp(32px, 5vw, 44px)", fontWeight: 800, color: "#fff", letterSpacing: "-0.02em" }}>4</div>
-                            <div style={{ fontSize: 13, color: "#6B7280", marginTop: 4, textTransform: "uppercase", fontWeight: 700, letterSpacing: "0.05em" }}>plataformas · Meta, TikTok, Reels</div>
+                            <div style={{ fontSize: 13, color: "#8B8E9C", marginTop: 4, textTransform: "uppercase", fontWeight: 700, letterSpacing: "0.05em" }}>plataformas · Meta, TikTok, Reels</div>
                         </div>
                     </div>
 
@@ -547,7 +545,7 @@ export default function Home() {
                                 borderRadius: 100,
                                 background: "rgba(255,255,255,0.03)",
                                 border: "1px solid rgba(255,255,255,0.06)",
-                                color: "#9CA3AF",
+                                color: "#A6A8B6",
                                 fontSize: 13,
                                 fontWeight: 500,
                                 flexShrink: 0
@@ -565,7 +563,7 @@ export default function Home() {
             <section style={{ padding: "0 24px 100px", background: "transparent", position: "relative", zIndex: 3 }}>
                 <div style={{ textAlign: "center" }}>
                     <h2 style={{ fontSize: "clamp(32px, 6vw, 56px)", fontWeight: 900, marginBottom: 16 }}>Resultados reales de <span className="gradient-text">personas reales</span></h2>
-                    <p style={{ fontSize: 18, color: "#9CA3AF", marginBottom: 32, opacity: 0.7 }}>Mira cómo otros ya están escalando con ClickADS.</p>
+                    <p style={{ fontSize: 18, color: "#A6A8B6", marginBottom: 32, opacity: 0.7 }}>Mira cómo otros ya están escalando con ClickADS.</p>
 
                     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 32, maxWidth: 1000, margin: "0 auto" }}>
                         {[
@@ -582,11 +580,11 @@ export default function Home() {
                                 title: "Testimonio Sofia Baena"
                             }
                         ].map((video, idx) => (
-                            <div key={idx} style={{ background: "#0D0D14", border: "1px solid rgba(255,255,255,0.05)", borderRadius: 32, padding: 24, textAlign: "left" }}>
+                            <div key={idx} style={{ background: "#101216", border: "1px solid rgba(255,255,255,0.05)", borderRadius: 32, padding: 24, textAlign: "left" }}>
                                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
                                     <div>
                                         <h4 style={{ fontSize: 18, fontWeight: 800, color: "#fff" }}>{video.title}</h4>
-                                        <p style={{ fontSize: 12, color: "#8B5CF6", fontWeight: 700 }}>{video.name} - {video.role}</p>
+                                        <p style={{ fontSize: 12, color: "#A084FF", fontWeight: 700 }}>{video.name} - {video.role}</p>
                                     </div>
                                     <MessageSquare size={20} color="rgba(255,255,255,0.3)" />
                                 </div>
@@ -615,7 +613,7 @@ export default function Home() {
                     <h2 style={{ fontSize: "clamp(32px, 6vw, 56px)", fontWeight: 900, marginBottom: 16 }}>
                         Cuando tu ángulo pida video, <span className="gradient-text">también lo tienes.</span>
                     </h2>
-                    <p style={{ fontSize: 18, color: "#9CA3AF", marginBottom: 40, maxWidth: 800, margin: "0 auto 40px", lineHeight: 1.6 }}>
+                    <p style={{ fontSize: 18, color: "#A6A8B6", marginBottom: 40, maxWidth: 800, margin: "0 auto 40px", lineHeight: 1.6 }}>
                         La mayoría trabaja solo con imágenes. Si tu ángulo pide video, con <span style={{ color: "#fff", fontWeight: 700 }}>ClickAds</span> armas UGC con clips de personas reales + tu producto. No es un avatar hablando: son personas reales ensambladas a volumen para tus anuncios.
                     </p>
 
@@ -623,7 +621,7 @@ export default function Home() {
                         {["u01.mp4", "u03.mp4", "u05.mp4", "u07.mp4", "u13.mp4", "u19.mp4"].map((videoFile, idx) => (
                             <div 
                                 key={idx} 
-                                style={{ position: "relative", borderRadius: 24, overflow: "hidden", background: "#0D0D14", border: "1px solid rgba(255,255,255,0.05)", width: "100%", maxWidth: 320, aspectRatio: "9/16" }}
+                                style={{ position: "relative", borderRadius: 24, overflow: "hidden", background: "#101216", border: "1px solid rgba(255,255,255,0.05)", width: "100%", maxWidth: 320, aspectRatio: "9/16" }}
                             >
                                 <video
                                     src={`/Videos/${videoFile}`}
@@ -641,7 +639,7 @@ export default function Home() {
             </section>
 
 {/* Preguntas / Problemas Section */}
-            <section style={{ padding: "80px 24px", background: "#0D0D14", position: "relative", zIndex: 3, borderTop: "1px solid rgba(255,255,255,0.05)", borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
+            <section style={{ padding: "80px 24px", background: "#101216", position: "relative", zIndex: 3, borderTop: "1px solid rgba(255,255,255,0.05)", borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
                 <div style={{ maxWidth: 800, margin: "0 auto", textAlign: "center" }}>
                     <h2 style={{ fontSize: "clamp(28px, 5vw, 48px)", fontWeight: 900, marginBottom: 40, lineHeight: 1.2 }}>
                         ¿Te identificas con alguna de estas situaciones?
@@ -654,27 +652,27 @@ export default function Home() {
                             "¿Pierdes horas diseñando en Canva o esperando a que tu diseñador te entregue imágenes?",
                             "¿Ves cómo tu competencia escala mientras tú te quedas atrás con los mismos anuncios de siempre?"
                         ].map((q, idx) => (
-                            <div key={idx} style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(139, 92, 246, 0.2)", borderRadius: 16, padding: "24px 32px", display: "flex", alignItems: "center", gap: 20 }}>
-                                <AlertCircle size={28} color="#F87171" style={{ flexShrink: 0 }} />
+                            <div key={idx} style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(110, 56, 247, 0.2)", borderRadius: 16, padding: "24px 32px", display: "flex", alignItems: "center", gap: 20 }}>
+                                <AlertCircle size={28} color="#FF6B70" style={{ flexShrink: 0 }} />
                                 <span style={{ fontSize: 18, color: "#E5E7EB", fontWeight: 600 }}>{q}</span>
                             </div>
                         ))}
                     </div>
 
-                    <div style={{ background: "linear-gradient(135deg, rgba(139, 92, 246, 0.1), rgba(124, 58, 237, 0.05))", border: "1px solid rgba(139, 92, 246, 0.4)", borderRadius: 24, padding: "40px", position: "relative", overflow: "hidden" }}>
-                        <div style={{ position: "absolute", top: "-50%", left: "-50%", width: "200%", height: "200%", background: "radial-gradient(circle at center, rgba(139,92,246,0.15) 0%, transparent 60%)", pointerEvents: "none" }}></div>
+                    <div style={{ background: "linear-gradient(135deg, rgba(110, 56, 247, 0.1), rgba(124, 58, 237, 0.05))", border: "1px solid rgba(110, 56, 247, 0.4)", borderRadius: 24, padding: "40px", position: "relative", overflow: "hidden" }}>
+                        <div style={{ position: "absolute", top: "-50%", left: "-50%", width: "200%", height: "200%", background: "radial-gradient(circle at center, rgba(110, 56, 247,0.15) 0%, transparent 60%)", pointerEvents: "none" }}></div>
                         <h3 style={{ fontSize: 24, fontWeight: 800, color: "#fff", marginBottom: 16, position: "relative", zIndex: 2 }}>
-                            La verdad es simple: <span style={{ color: "#A78BFA" }}>Necesitas MÁS imágenes y MÁS ángulos.</span>
+                            La verdad es simple: <span style={{ color: "#A084FF" }}>Necesitas MÁS imágenes y MÁS ángulos.</span>
                         </h3>
                         <p style={{ fontSize: 18, color: "#D1D5DB", lineHeight: 1.7, position: "relative", zIndex: 2, marginBottom: 24 }}>
                             Para encontrar el anuncio ganador que escale tu negocio, necesitas probar múltiples variaciones, textos y enfoques visuales. No basta con una o dos imágenes.
                         </p>
                         <p style={{ fontSize: 20, color: "#fff", fontWeight: 700, position: "relative", zIndex: 2 }}>
-                            Y eso es exactamente lo que puedes lograr en minutos con <span style={{ color: "#8B5CF6", fontWeight: 900 }}>ClickADS</span>.
+                            Y eso es exactamente lo que puedes lograr en minutos con <span style={{ color: "#A084FF", fontWeight: 900 }}>ClickADS</span>.
                         </p>
                     </div>
                     <div style={{ marginTop: 40, display: "flex", justifyContent: "center" }}>
-                        <a href="#precio" className="btn-primary btn-cta pulse-btn" style={{ background: "linear-gradient(135deg, #8B5CF6 0%, #7C3AED 100%)", borderRadius: 12, padding: "16px 32px", fontSize: 18, fontWeight: 700, boxShadow: "0 0 50px rgba(139, 92, 246,0.5), inset 0 1px 0 rgba(255,255,255,0.2)", display: "inline-flex", alignItems: "center", gap: 8, textDecoration: "none" }}>
+                        <a href="#precio" className="btn-primary btn-cta pulse-btn" style={{ background: "#6E38F7", borderRadius: 12, padding: "16px 32px", fontSize: 18, fontWeight: 700, boxShadow: "0 0 50px rgba(110, 56, 247,0.5), inset 0 1px 0 rgba(255,255,255,0.2)", display: "inline-flex", alignItems: "center", gap: 8, textDecoration: "none" }}>
                             Generar mis primeros 100 creativos →
                         </a>
                     </div>
@@ -722,7 +720,7 @@ export default function Home() {
                         <span className="mobile-hide">Estos son algunos de los <span className="gradient-text">100 creativos</span> que puedes lograr en 10 minutos</span>
                         <span className="desktop-hide" style={{ fontSize: "28px" }}>+100 creativos generados con ClickADS</span>
                     </h2>
-                    <p style={{ fontSize: 18, color: "#9CA3AF", marginBottom: 40, opacity: 0.7 }}>
+                    <p style={{ fontSize: 18, color: "#A6A8B6", marginBottom: 40, opacity: 0.7 }}>
                         <span className="mobile-hide">Ejemplos reales de usuarios de la plataforma: Imágenes de alto impacto creadas en tiempo récord, listas para Meta Ads</span>
                         <span className="desktop-hide">Ejemplos reales de usuarios de la plataforma</span>
                     </p>
@@ -731,8 +729,8 @@ export default function Home() {
 
 
                         {/* Gradient Fades for Smooth Scroll Appearance */}
-                        <div className="mobile-hide" style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 200, background: "linear-gradient(to right, #030303, transparent)", zIndex: 2, pointerEvents: "none" }}></div>
-                        <div className="mobile-hide" style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: 200, background: "linear-gradient(to left, #030303, transparent)", zIndex: 2, pointerEvents: "none" }}></div>
+                        <div className="mobile-hide" style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 200, background: "linear-gradient(to right, #0C0D11, transparent)", zIndex: 2, pointerEvents: "none" }}></div>
+                        <div className="mobile-hide" style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: 200, background: "linear-gradient(to left, #0C0D11, transparent)", zIndex: 2, pointerEvents: "none" }}></div>
 
                         {/* Row 1 - Direct */}
                         <div className="scroll-container" style={{ gap: 20, marginBottom: 20 }}>
@@ -745,7 +743,7 @@ export default function Home() {
                                 "gomitas_de_vinagre_de_manzana_1779245608634.jpg", "nad_boost_1779245622880.jpg", "shampoo_control_grasa_1779245599622.jpg",
                                 "colageno_1779245589606.jpg", "cepillo_secador_1779245619952.jpg", "fem_1779245634093.jpg"
                             ].map((img, i) => (
-                                <div key={`r1-${i}`} className="scroll-card" style={{ borderRadius: 24, overflow: "hidden", height: 280, width: "auto", flexShrink: 0, background: "#0D0D14", border: "1px solid rgba(255,255,255,0.05)" }}>
+                                <div key={`r1-${i}`} className="scroll-card" style={{ borderRadius: 24, overflow: "hidden", height: 280, width: "auto", flexShrink: 0, background: "#101216", border: "1px solid rgba(255,255,255,0.05)" }}>
                                     <div style={{ position: "relative", width: 224, height: "100%" }}>
                                         <Image src={`/imagenes-creadas/${img}`} alt="Creativo" fill style={{ objectFit: "contain" }} sizes="224px" />
                                     </div>
@@ -764,7 +762,7 @@ export default function Home() {
                                 "colageno_1779245591997.jpg", "cepillo_secador_1779245621148.jpg", "fem_1779245636928.jpg",
                                 "gomitas_de_vinagre_de_manzana_1779245612073.jpg", "nad_boost_1779245625403.jpg", "shampoo_control_grasa_1779245602211.jpg"
                             ].map((img, i) => (
-                                <div key={`r2-${i}`} className="scroll-card" style={{ borderRadius: 24, overflow: "hidden", height: 280, width: "auto", flexShrink: 0, background: "#0D0D14", border: "1px solid rgba(255,255,255,0.05)" }}>
+                                <div key={`r2-${i}`} className="scroll-card" style={{ borderRadius: 24, overflow: "hidden", height: 280, width: "auto", flexShrink: 0, background: "#101216", border: "1px solid rgba(255,255,255,0.05)" }}>
                                     <div style={{ position: "relative", width: 224, height: "100%" }}>
                                         <Image src={`/imagenes-creadas/${img}`} alt="Creativo" fill style={{ objectFit: "contain" }} sizes="224px" />
                                     </div>
@@ -783,7 +781,7 @@ export default function Home() {
                                 "shampoo_control_grasa_1779245603144.jpg", "colageno_1779245594470.jpg", "fem_1779245641651.jpg",
                                 "nad_boost_1779245628099.jpg", "shampoo_control_grasa_1779245604108.jpg", "colageno_1779245595830.jpg"
                             ].map((img, i) => (
-                                <div key={`r3-${i}`} className="scroll-card" style={{ borderRadius: 24, overflow: "hidden", height: 280, width: "auto", flexShrink: 0, background: "#0D0D14", border: "1px solid rgba(255,255,255,0.05)" }}>
+                                <div key={`r3-${i}`} className="scroll-card" style={{ borderRadius: 24, overflow: "hidden", height: 280, width: "auto", flexShrink: 0, background: "#101216", border: "1px solid rgba(255,255,255,0.05)" }}>
                                     <div style={{ position: "relative", width: 224, height: "100%" }}>
                                         <Image src={`/imagenes-creadas/${img}`} alt="Creativo" fill style={{ objectFit: "contain" }} sizes="224px" />
                                     </div>
@@ -802,7 +800,7 @@ export default function Home() {
                                 "colageno_1779245597431.jpg", "fem_1779245643022.jpg", "shampoo_control_grasa_1779245607056.jpg",
                                 "colageno_1779245598515.jpg", "shampoo_control_grasa_1779245607697.jpg"
                             ].map((img, i) => (
-                                <div key={`r4-${i}`} className="scroll-card" style={{ borderRadius: 24, overflow: "hidden", height: 280, width: "auto", flexShrink: 0, background: "#0D0D14", border: "1px solid rgba(255,255,255,0.05)" }}>
+                                <div key={`r4-${i}`} className="scroll-card" style={{ borderRadius: 24, overflow: "hidden", height: 280, width: "auto", flexShrink: 0, background: "#101216", border: "1px solid rgba(255,255,255,0.05)" }}>
                                     <div style={{ position: "relative", width: 224, height: "100%" }}>
                                         <Image src={`/imagenes-creadas/${img}`} alt="Creativo" fill style={{ objectFit: "contain" }} sizes="224px" />
                                     </div>
@@ -812,7 +810,7 @@ export default function Home() {
 
                     </div>
                     <div style={{ marginTop: 40, display: "flex", justifyContent: "center" }}>
-                        <a href="#precio" className="btn-primary btn-cta pulse-btn" style={{ background: "linear-gradient(135deg, #8B5CF6 0%, #7C3AED 100%)", borderRadius: 12, padding: "16px 32px", fontSize: 18, fontWeight: 700, boxShadow: "0 0 50px rgba(139, 92, 246,0.5), inset 0 1px 0 rgba(255,255,255,0.2)", display: "inline-flex", alignItems: "center", gap: 8, textDecoration: "none" }}>
+                        <a href="#precio" className="btn-primary btn-cta pulse-btn" style={{ background: "#6E38F7", borderRadius: 12, padding: "16px 32px", fontSize: 18, fontWeight: 700, boxShadow: "0 0 50px rgba(110, 56, 247,0.5), inset 0 1px 0 rgba(255,255,255,0.2)", display: "inline-flex", alignItems: "center", gap: 8, textDecoration: "none" }}>
                             Generar mis primeros 100 creativos →
                         </a>
                     </div>
@@ -821,18 +819,18 @@ export default function Home() {
 
 
             {/* WHATSAPP REVIEWS AI SECTION */}
-<section style={{ padding: "20px 24px 100px", background: "transparent", position: "relative", zIndex: 3, borderTop: "1px solid rgba(139, 92, 246, 0.1)" }}>
+<section style={{ padding: "20px 24px 100px", background: "transparent", position: "relative", zIndex: 3, borderTop: "1px solid rgba(110, 56, 247, 0.1)" }}>
                 <div style={{ maxWidth: 1100, margin: "0 auto" }}>
                     
                     {/* Header */}
                     <div style={{ textAlign: "center", marginBottom: 60 }}>
-                        <div style={{ border: "1px solid rgba(16, 185, 129, 0.3)", color: "#10B981", fontSize: 11, fontWeight: 700, padding: "8px 24px", borderRadius: 100, display: "inline-flex", alignItems: "center", gap: 8, marginBottom: 20, letterSpacing: "0.1em", textTransform: "uppercase", background: "rgba(16, 185, 129, 0.05)" }}>
+                        <div style={{ border: "1px solid rgba(16, 185, 129, 0.3)", color: "#3DD68C", fontSize: 11, fontWeight: 700, padding: "8px 24px", borderRadius: 100, display: "inline-flex", alignItems: "center", gap: 8, marginBottom: 20, letterSpacing: "0.1em", textTransform: "uppercase", background: "rgba(16, 185, 129, 0.05)" }}>
                             <span>💬</span> NUEVA HERRAMIENTA DISPONIBLE
                         </div>
                         <h2 style={{ fontSize: "clamp(32px, 5vw, 56px)", fontWeight: 900, marginBottom: 24, lineHeight: 1.15 }}>
-                            WhatsApp <span style={{ background: "linear-gradient(135deg, #10B981, #34D399)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>Reviews AI</span>
+                            WhatsApp <span style={{ background: "linear-gradient(135deg, #3DD68C, #3DD68C)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>Reviews AI</span>
                         </h2>
-                        <p style={{ fontSize: 19, color: "#9CA3AF", maxWidth: 750, margin: "0 auto", lineHeight: 1.6 }}>
+                        <p style={{ fontSize: 19, color: "#A6A8B6", maxWidth: 750, margin: "0 auto", lineHeight: 1.6 }}>
                             Genera capturas de pantalla hiperrealistas de conversaciones de WhatsApp de clientes felices con fotos de tu producto. Úsalas en tus landing pages y redes sociales para disparar la confianza de tus clientes.
                         </p>
                     </div>
@@ -845,7 +843,7 @@ export default function Home() {
                             <h3 style={{ fontSize: 24, fontWeight: 900, color: "#fff", marginBottom: 24 }}>
                                 Genera pruebas sociales que cierran ventas solos
                             </h3>
-                            <p style={{ fontSize: 15, color: "#9CA3AF", lineHeight: 1.7, marginBottom: 32 }}>
+                            <p style={{ fontSize: 15, color: "#A6A8B6", lineHeight: 1.7, marginBottom: 32 }}>
                                 El 92% de los compradores en internet lee reseñas antes de comprar. Las capturas de WhatsApp de clientes reales enviando una foto de su pedido y agradeciendo son la prueba social con mayor conversión en el mercado.
                             </p>
 
@@ -861,7 +859,7 @@ export default function Home() {
                                         </div>
                                         <div>
                                             <h4 style={{ fontSize: 16, fontWeight: 800, color: "#fff", marginBottom: 4 }}>{feat.title}</h4>
-                                            <p style={{ fontSize: 13, color: "#9CA3AF", lineHeight: 1.5 }}>{feat.desc}</p>
+                                            <p style={{ fontSize: 13, color: "#A6A8B6", lineHeight: 1.5 }}>{feat.desc}</p>
                                         </div>
                                     </div>
                                 ))}
@@ -897,18 +895,18 @@ export default function Home() {
             </section>
 
             {/* COMPARATIVE SECTION */}
-            <section style={{ padding: "80px 24px 100px", background: "transparent", position: "relative", zIndex: 3, borderTop: "1px solid rgba(139, 92, 246, 0.1)" }}>
+            <section style={{ padding: "80px 24px 100px", background: "transparent", position: "relative", zIndex: 3, borderTop: "1px solid rgba(110, 56, 247, 0.1)" }}>
                 <div style={{ maxWidth: 1100, margin: "0 auto" }}>
                     
                     {/* Header */}
                     <div style={{ textAlign: "center", marginBottom: 50 }}>
-                        <div style={{ border: "1px solid rgba(139, 92, 246, 0.3)", color: "#A78BFA", fontSize: 11, fontWeight: 700, padding: "8px 24px", borderRadius: 100, display: "inline-flex", alignItems: "center", gap: 8, marginBottom: 20, letterSpacing: "0.1em", textTransform: "uppercase", background: "rgba(139, 92, 246, 0.05)" }}>
+                        <div style={{ border: "1px solid rgba(110, 56, 247, 0.3)", color: "#A084FF", fontSize: 11, fontWeight: 700, padding: "8px 24px", borderRadius: 100, display: "inline-flex", alignItems: "center", gap: 8, marginBottom: 20, letterSpacing: "0.1em", textTransform: "uppercase", background: "rgba(110, 56, 247, 0.05)" }}>
                             📊 TABLA COMPARATIVA
                         </div>
                         <h2 style={{ fontSize: "clamp(32px, 5vw, 48px)", fontWeight: 900, marginBottom: 16, lineHeight: 1.15 }}>
                             ClickADS frente a <span className="gradient-text">otras alternativas</span>
                         </h2>
-                        <p style={{ fontSize: 16, color: "#9CA3AF", maxWidth: 600, margin: "0 auto", lineHeight: 1.6 }}>
+                        <p style={{ fontSize: 16, color: "#A6A8B6", maxWidth: 600, margin: "0 auto", lineHeight: 1.6 }}>
                             Mira por qué ClickADS es la solución definitiva y más rentable para crear creativos y landings que sí venden en tu ecommerce.
                         </p>
                     </div>
@@ -926,13 +924,13 @@ export default function Home() {
                             <table className="comparison-table" style={{ width: "100%", borderCollapse: "collapse", minWidth: 800, textAlign: "left" }}>
                             <thead>
                                 <tr style={{ borderBottom: "1px solid rgba(255, 255, 255, 0.08)" }}>
-                                    <th style={{ padding: "16px 20px", color: "#9CA3AF", fontWeight: 700, fontSize: 14 }}>Característica</th>
+                                    <th style={{ padding: "16px 20px", color: "#A6A8B6", fontWeight: 700, fontSize: 14 }}>Característica</th>
                                     <th style={{ 
                                         padding: "16px 20px", 
-                                        color: "#A78BFA", 
+                                        color: "#A084FF", 
                                         fontWeight: 900, 
                                         fontSize: 16,
-                                        background: "rgba(139, 92, 246, 0.08)",
+                                        background: "rgba(110, 56, 247, 0.08)",
                                         borderRadius: "12px 12px 0 0",
                                         textAlign: "center"
                                     }}>ClickADS ✨</th>
@@ -964,21 +962,21 @@ export default function Home() {
                                             padding: "18px 20px", 
                                             fontWeight: 800, 
                                             fontSize: 15,
-                                            background: "rgba(139, 92, 246, 0.04)",
+                                            background: "rgba(110, 56, 247, 0.04)",
                                             textAlign: "center",
-                                            color: "#34D399"
+                                            color: "#3DD68C"
                                         }}>
                                             <span>
                                                 {row.c}
                                             </span>
                                         </td>
-                                        <td style={{ padding: "18px 20px", color: row.g.includes("⚠️") ? "#FBBF24" : "#EF4444", fontSize: 13, textAlign: "center", fontWeight: 500 }}>
+                                        <td style={{ padding: "18px 20px", color: row.g.includes("⚠️") ? "#FBBF24" : "#FF6B70", fontSize: 13, textAlign: "center", fontWeight: 500 }}>
                                             {row.g}
                                         </td>
-                                        <td style={{ padding: "18px 20px", color: row.cv.includes("⚠️") ? "#FBBF24" : "#EF4444", fontSize: 13, textAlign: "center", fontWeight: 500 }}>
+                                        <td style={{ padding: "18px 20px", color: row.cv.includes("⚠️") ? "#FBBF24" : "#FF6B70", fontSize: 13, textAlign: "center", fontWeight: 500 }}>
                                             {row.cv}
                                         </td>
-                                        <td style={{ padding: "18px 20px", color: row.df.includes("⚠️") ? "#FBBF24" : "#EF4444", fontSize: 13, textAlign: "center", fontWeight: 500 }}>
+                                        <td style={{ padding: "18px 20px", color: row.df.includes("⚠️") ? "#FBBF24" : "#FF6B70", fontSize: 13, textAlign: "center", fontWeight: 500 }}>
                                             {row.df}
                                         </td>
                                     </tr>
@@ -1002,15 +1000,15 @@ export default function Home() {
             <section style={{ padding: "120px 24px", background: "transparent", position: "relative", zIndex: 10 }}>
                 <div style={{ maxWidth: 1200, margin: "0 auto", display: "grid", gridTemplateColumns: "1fr 1.1fr", gap: 80, alignItems: "center" }} className="mobile-stack">
                     <div className="mobile-text-center">
-                        <div style={{ background: "rgba(139, 92, 246,0.1)", border: "1px solid rgba(139, 92, 246,0.2)", color: "#A78BFA", fontSize: 13, fontWeight: 800, padding: "8px 20px", borderRadius: 100, display: "inline-flex", alignItems: "center", gap: 10, marginBottom: 32 }} className="mobile-center-flex">
+                        <div style={{ background: "rgba(110, 56, 247,0.1)", border: "1px solid rgba(110, 56, 247,0.2)", color: "#A084FF", fontSize: 13, fontWeight: 800, padding: "8px 20px", borderRadius: 100, display: "inline-flex", alignItems: "center", gap: 10, marginBottom: 32 }} className="mobile-center-flex">
                             <Zap size={14} /> GENERADOR DE LANDINGS CON IA
                         </div>
                         <h2 style={{ fontSize: "clamp(32px, 5vw, 64px)", fontWeight: 900, lineHeight: 1.1, marginBottom: 32 }}>
                             Crea Landings de <br />
-                            <span style={{ background: "rgba(139, 92, 246,0.15)", padding: "0 12px", borderRadius: 8 }}>Venta Profesionales</span> <br />
+                            <span style={{ background: "rgba(110, 56, 247,0.15)", padding: "0 12px", borderRadius: 8 }}>Venta Profesionales</span> <br />
                             en <span className="gradient-text">Menos de 10 Minutos</span>
                         </h2>
-                        <p style={{ fontSize: 19, color: "#9CA3AF", lineHeight: 1.7, marginBottom: 48, maxWidth: 540 }} className="mobile-center-flex">
+                        <p style={{ fontSize: 19, color: "#A6A8B6", lineHeight: 1.7, marginBottom: 48, maxWidth: 540 }} className="mobile-center-flex">
                             Nuestra IA genera secciones de landing pages optimizadas para vender, utilizando estructuras probadas de marketing de respuesta directa.
                             Convierte visitantes en compradores sin tener que contratar diseñadores ni copywriters.
                         </p>
@@ -1046,11 +1044,11 @@ export default function Home() {
                             <div style={{
                                 width: 320,
                                 height: 650,
-                                background: "#080808",
+                                background: "#0C0D11",
                                 borderRadius: 54,
                                 padding: "16px",
                                 border: "10px solid #1a1a1a",
-                                boxShadow: "0 60px 120px -20px rgba(0,0,0,0.9), 0 0 50px rgba(139, 92, 246,0.25)",
+                                boxShadow: "0 60px 120px -20px rgba(0,0,0,0.9), 0 0 50px rgba(110, 56, 247,0.25)",
                                 position: "relative",
                                 overflow: "hidden"
                             }}>
@@ -1104,7 +1102,7 @@ export default function Home() {
                             </button>
                         </div>
                         {/* Instruction Text */}
-                        <div style={{ position: "absolute", bottom: -50, fontSize: 11, color: "#6B7280", fontWeight: 800, letterSpacing: 2, background: "rgba(139, 92, 246,0.05)", padding: "4px 12px", borderRadius: 100 }}>↓ HAZ SCROLL PARA VER LA LANDING</div>
+                        <div style={{ position: "absolute", bottom: -50, fontSize: 11, color: "#8B8E9C", fontWeight: 800, letterSpacing: 2, background: "rgba(110, 56, 247,0.05)", padding: "4px 12px", borderRadius: 100 }}>↓ HAZ SCROLL PARA VER LA LANDING</div>
                     </div>
                 </div>
             </section>
@@ -1122,12 +1120,12 @@ export default function Home() {
 
             {/* Landing Pages Showcase */}
             <section style={{ padding: "80px 24px", background: "transparent", textAlign: "center", position: "relative", zIndex: 10, overflow: "hidden" }}>
-                <div style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, pointerEvents: "none", opacity: 0.4, background: "radial-gradient(ellipse at center, rgba(139, 92, 246, 0.18) 0%, transparent 70%)" }} />
+                <div style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, pointerEvents: "none", opacity: 0.4, background: "radial-gradient(ellipse at center, rgba(110, 56, 247, 0.18) 0%, transparent 70%)" }} />
                 <div style={{ maxWidth: 1100, margin: "0 auto", position: "relative" }}>
                     <h2 style={{ fontSize: "clamp(26px, 5vw, 48px)", fontWeight: 900, marginBottom: 12 }}>
-                        Estas landings ya venden. <span style={{ color: "#A78BFA" }}>Las tuyas pueden ser las próximas.</span>
+                        Estas landings ya venden. <span style={{ color: "#A084FF" }}>Las tuyas pueden ser las próximas.</span>
                     </h2>
-                    <p style={{ fontSize: 18, color: "#6B7280", marginBottom: 48 }}>Landings que convierten para cada nicho</p>
+                    <p style={{ fontSize: 18, color: "#8B8E9C", marginBottom: 48 }}>Landings que convierten para cada nicho</p>
 
                     {/* 3D stage container */}
                     <div style={{ perspective: "1400px", height: stageHeight, display: "flex", alignItems: "center", justifyContent: "center", position: "relative", width: "100%", maxWidth: 900, margin: "0 auto" }}>
@@ -1170,13 +1168,13 @@ export default function Home() {
                                             overflow: "hidden",
                                             transition: "all 0.3s ease",
                                         }}
-                                        className="group-hover:border-purple-500/50 group-hover:shadow-[0_0_30px_rgba(139,92,246,0.3)]">
+                                        className="group-hover:border-purple-500/50 group-hover:shadow-[0_0_30px_rgba(110, 56, 247,0.3)]">
                                             <div style={{
                                                 width: "100%",
                                                 height: "100%",
                                                 borderRadius: isMobile ? 18 : 24,
                                                 overflow: "hidden",
-                                                background: "#080808",
+                                                background: "#0C0D11",
                                                 border: `${isMobile ? 6 : 8}px solid #1a1a1a`,
                                                 position: "relative"
                                             }}>
@@ -1272,7 +1270,7 @@ export default function Home() {
                     </div>
 
                     <div style={{ marginTop: 48 }}>
-                        <a href="#precio" className="btn-primary" style={{ padding: "18px 48px", borderRadius: 100, fontSize: 17, fontWeight: 700, background: "linear-gradient(90deg, #8B5CF6, #EC4899)", boxShadow: "0 0 40px rgba(139, 92, 246,0.4)", textDecoration: "none", display: "inline-block" }}>
+                        <a href="#precio" className="btn-primary" style={{ padding: "18px 48px", borderRadius: 100, fontSize: 17, fontWeight: 700, background: "#6E38F7", boxShadow: "0 0 40px rgba(110, 56, 247,0.4)", textDecoration: "none", display: "inline-block" }}>
                             ✦ Quiero mis Landings →
                         </a>
                     </div>
@@ -1284,7 +1282,7 @@ export default function Home() {
                 <h2 style={{ fontSize: "clamp(32px, 5vw, 64px)", fontWeight: 900, marginBottom: 16 }}>
                     La Solución: <span className="gradient-text">ClickADS</span>
                 </h2>
-                <p style={{ fontSize: 20, color: "#9CA3AF", marginBottom: 60, fontWeight: 500 }}>
+                <p style={{ fontSize: 20, color: "#A6A8B6", marginBottom: 60, fontWeight: 500 }}>
                     Una APP de Volumen Extremo de Creativos para Productos Físicos
                 </p>
 
@@ -1310,8 +1308,8 @@ export default function Home() {
                         }
                     ].map(step => (
                         <div key={step.num} style={{
-                            background: "#0D0D14",
-                            border: "1px solid rgba(139, 92, 246,0.1)",
+                            background: "#101216",
+                            border: "1px solid rgba(110, 56, 247,0.1)",
                             borderRadius: 32,
                             padding: 40,
                             textAlign: "center",
@@ -1319,24 +1317,24 @@ export default function Home() {
                             overflow: "hidden"
                         }}>
                             <div style={{ position: "absolute", top: 10, right: 20, fontSize: 80, fontWeight: 900, color: "rgba(255,255,255,0.02)", lineHeight: 1 }}>{step.num}</div>
-                            <div style={{ background: "rgba(139, 92, 246,0.15)", color: "#8B5CF6", width: 44, height: 44, borderRadius: 12, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20, marginBottom: 24, margin: "0 auto 24px" }}>{step.icon}</div>
+                            <div style={{ background: "rgba(110, 56, 247,0.15)", color: "#A084FF", width: 44, height: 44, borderRadius: 12, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20, marginBottom: 24, margin: "0 auto 24px" }}>{step.icon}</div>
                             <h4 style={{ fontSize: 22, fontWeight: 800, marginBottom: 16, color: "#fff" }}>{step.title}</h4>
-                            <p style={{ fontSize: 16, color: "#9CA3AF", lineHeight: 1.6 }}>{step.desc}</p>
+                            <p style={{ fontSize: 16, color: "#A6A8B6", lineHeight: 1.6 }}>{step.desc}</p>
                         </div>
                     ))}
                 </div>
 
                 <div style={{
-                    background: "rgba(139, 92, 246,0.05)",
-                    border: "1px solid rgba(139, 92, 246,0.2)",
+                    background: "rgba(110, 56, 247,0.05)",
+                    border: "1px solid rgba(110, 56, 247,0.2)",
                     borderRadius: 32,
                     padding: "48px 24px",
                     maxWidth: 800,
                     margin: "0 auto"
                 }}>
                     <p style={{ fontSize: "clamp(20px, 3vw, 28px)", fontWeight: 800 }}>
-                        Genera <span style={{ color: "#fff" }}>100 creativos estáticos</span> en <span style={{ color: "#A78BFA" }}>~10 minutos.</span><br />
-                        Listos para testear en <span style={{ color: "#8B5CF6" }}>Meta Ads.</span>
+                        Genera <span style={{ color: "#fff" }}>100 creativos estáticos</span> en <span style={{ color: "#A084FF" }}>~10 minutos.</span><br />
+                        Listos para testear en <span style={{ color: "#A084FF" }}>Meta Ads.</span>
                     </p>
                 </div>
 
@@ -1357,7 +1355,7 @@ export default function Home() {
                             zIndex: 10
                         }}>
                             <div style={{ fontSize: 32, fontWeight: 900, color: "#fff", marginBottom: 4 }}>{stat.val}</div>
-                            <div style={{ fontSize: 10, fontWeight: 800, color: "#4B5563", letterSpacing: "0.1em" }}>{stat.label}</div>
+                            <div style={{ fontSize: 10, fontWeight: 800, color: "#6B6E7B", letterSpacing: "0.1em" }}>{stat.label}</div>
                         </div>
                     ))}
                 </div>
@@ -1367,7 +1365,7 @@ export default function Home() {
                     <h2 style={{ fontSize: "clamp(32px, 5vw, 56px)", fontWeight: 900, marginBottom: 16 }}>
                         Ok, pero... ¿qué hace a esto distinto?
                     </h2>
-                    <p style={{ fontSize: 18, color: "#9CA3AF", marginBottom: 60, opacity: 0.8 }}>
+                    <p style={{ fontSize: 18, color: "#A6A8B6", marginBottom: 60, opacity: 0.8 }}>
                         La diferencia no es "usar IA". La diferencia es el <span style={{ color: "#fff", fontWeight: 700 }}>mecanismo:</span>
                     </p>
 
@@ -1390,7 +1388,7 @@ export default function Home() {
                             }
                         ].map((item, i) => (
                             <div key={i} style={{
-                                background: "#0D0D14",
+                                background: "#101216",
                                 border: "1px solid rgba(255,255,255,0.05)",
                                 borderRadius: 32,
                                 padding: 40,
@@ -1398,9 +1396,9 @@ export default function Home() {
                                 position: "relative",
                                 zIndex: 10
                             }}>
-                                <div style={{ background: "rgba(139, 92, 246,0.1)", color: "#8B5CF6", width: 44, height: 44, borderRadius: 12, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20, marginBottom: 24, margin: "0 auto 24px" }}>{item.icon}</div>
+                                <div style={{ background: "rgba(110, 56, 247,0.1)", color: "#A084FF", width: 44, height: 44, borderRadius: 12, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20, marginBottom: 24, margin: "0 auto 24px" }}>{item.icon}</div>
                                 <h4 style={{ fontSize: 22, fontWeight: 800, marginBottom: 16, color: "#fff" }}>{item.title}</h4>
-                                <p style={{ fontSize: 15, color: "#9CA3AF", lineHeight: 1.6 }}>{item.desc}</p>
+                                <p style={{ fontSize: 15, color: "#A6A8B6", lineHeight: 1.6 }}>{item.desc}</p>
                             </div>
                         ))}
                     </div>
@@ -1408,14 +1406,14 @@ export default function Home() {
 
                 {/* WhatsApp Testimonials Section */}
                 <div style={{ marginTop: 80, marginBottom: 40, textAlign: "center" }}>
-                    <div style={{ background: "rgba(16, 185, 129, 0.1)", border: "1px solid rgba(16, 185, 129, 0.2)", color: "#10B981", fontSize: 10, fontWeight: 800, padding: "6px 16px", borderRadius: 100, display: "inline-flex", alignItems: "center", gap: 8, marginBottom: 24 }}>
+                    <div style={{ background: "rgba(16, 185, 129, 0.1)", border: "1px solid rgba(16, 185, 129, 0.2)", color: "#3DD68C", fontSize: 10, fontWeight: 800, padding: "6px 16px", borderRadius: 100, display: "inline-flex", alignItems: "center", gap: 8, marginBottom: 24 }}>
                         🙌 Resultados Reales
                     </div>
                     <h2 style={{ fontSize: "clamp(32px, 6vw, 56px)", fontWeight: 900, marginBottom: 40 }}>Lo que dicen los grupos de WhatsApp</h2>
 
                     <div style={{ maxWidth: "100%", position: "relative" }}>
-                        <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 60, background: "linear-gradient(to right, #030303, transparent)", zIndex: 2, pointerEvents: "none" }}></div>
-                        <div style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: 60, background: "linear-gradient(to left, #030303, transparent)", zIndex: 2, pointerEvents: "none" }}></div>
+                        <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 60, background: "linear-gradient(to right, #0C0D11, transparent)", zIndex: 2, pointerEvents: "none" }}></div>
+                        <div style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: 60, background: "linear-gradient(to left, #0C0D11, transparent)", zIndex: 2, pointerEvents: "none" }}></div>
 
                         <div className="custom-scrollbar" style={{
                             display: "flex",
@@ -1444,7 +1442,7 @@ export default function Home() {
                                     borderRadius: 24,
                                     overflow: "hidden",
                                     border: "1px solid rgba(255,255,255,0.1)",
-                                    background: "#0D0D14",
+                                    background: "#101216",
                                     boxShadow: "0 20px 40px rgba(0,0,0,0.3)",
                                     scrollSnapAlign: "center",
                                     position: "relative"
@@ -1459,7 +1457,7 @@ export default function Home() {
                 {/* Everything Included Section */}
                 <div style={{ marginTop: 140, textAlign: "center" }}>
                     <h2 style={{ fontSize: "clamp(32px, 6vw, 56px)", fontWeight: 900, marginBottom: 16 }}>Todo Lo Que Incluye Tu Acceso</h2>
-                    <p style={{ fontSize: 18, color: "#9CA3AF", marginBottom: 64, opacity: 0.7 }}>El sistema completo para escalar tu operación creativa.</p>
+                    <p style={{ fontSize: 18, color: "#A6A8B6", marginBottom: 64, opacity: 0.7 }}>El sistema completo para escalar tu operación creativa.</p>
 
                     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 24, maxWidth: 1100, margin: "0 auto" }} className="mobile-grid-1">
                         {[
@@ -1483,7 +1481,7 @@ export default function Home() {
                             }
                         ].map((item, i) => (
                             <div key={i} style={{
-                                background: "#0D0D14",
+                                background: "#101216",
                                 border: "1px solid rgba(255,255,255,0.05)",
                                 borderRadius: 32,
                                 padding: "40px 32px",
@@ -1492,15 +1490,15 @@ export default function Home() {
                                 zIndex: 10
                             }}>
                                 <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 16, marginBottom: 20 }}>
-                                    <div style={{ background: "rgba(139, 92, 246,0.1)", color: "#8B5CF6", width: 44, height: 44, borderRadius: 12, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                                    <div style={{ background: "rgba(110, 56, 247,0.1)", color: "#A084FF", width: 44, height: 44, borderRadius: 12, display: "flex", alignItems: "center", justifyContent: "center" }}>
                                         {item.icon}
                                     </div>
                                     <div>
-                                        <div style={{ fontSize: 10, fontWeight: 800, color: "#8B5CF6", letterSpacing: "0.1em", textTransform: "uppercase" }}>Componente #{item.num}</div>
+                                        <div style={{ fontSize: 10, fontWeight: 800, color: "#A084FF", letterSpacing: "0.1em", textTransform: "uppercase" }}>Componente #{item.num}</div>
                                         <h4 style={{ fontSize: 20, fontWeight: 800, color: "#fff" }}>{item.title}</h4>
                                     </div>
                                 </div>
-                                <p style={{ fontSize: 15, color: "#9CA3AF", lineHeight: 1.6 }}>{item.desc}</p>
+                                <p style={{ fontSize: 15, color: "#A6A8B6", lineHeight: 1.6 }}>{item.desc}</p>
                             </div>
                         ))}
                     </div>
@@ -1514,7 +1512,7 @@ export default function Home() {
                 {/* Bonus Section */}
                 <div style={{ marginTop: 24, textAlign: "center" }}>
                     <h2 style={{ fontSize: "clamp(32px, 6vw, 56px)", fontWeight: 900, marginBottom: 16 }}>Pero eso no es todo...</h2>
-                    <p style={{ fontSize: 18, color: "#9CA3AF", marginBottom: 64, opacity: 0.7 }}>También recibes estos <span style={{ color: "#A78BFA", fontWeight: 800 }}>BONUS GRATIS</span> al unirte hoy.</p>
+                    <p style={{ fontSize: 18, color: "#A6A8B6", marginBottom: 64, opacity: 0.7 }}>También recibes estos <span style={{ color: "#A084FF", fontWeight: 800 }}>BONUS GRATIS</span> al unirte hoy.</p>
 
                     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 24, maxWidth: 1100, margin: "0 auto" }} className="mobile-grid-1">
                         {[
@@ -1548,8 +1546,8 @@ export default function Home() {
                             }
                         ].map((item, i) => (
                             <div key={i} style={{
-                                background: "#0D0D14",
-                                border: "1px solid rgba(139, 92, 246,0.1)",
+                                background: "#101216",
+                                border: "1px solid rgba(110, 56, 247,0.1)",
                                 borderRadius: 32,
                                 padding: "40px 32px",
                                 textAlign: "center",
@@ -1557,14 +1555,14 @@ export default function Home() {
                                 zIndex: 10
                             }}>
                                 <div style={{ display: "flex", justifyContent: "center", gap: 24, marginBottom: 20 }}>
-                                    <div style={{ background: "rgba(139, 92, 246,0.1)", color: "#8B5CF6", width: 44, height: 44, borderRadius: 12, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                                    <div style={{ background: "rgba(110, 56, 247,0.1)", color: "#A084FF", width: 44, height: 44, borderRadius: 12, display: "flex", alignItems: "center", justifyContent: "center" }}>
                                         {item.icon}
                                     </div>
-                                    <div style={{ fontSize: 10, fontWeight: 800, color: "#8B5CF6", letterSpacing: "0.1em" }}>BONUS #{item.num}</div>
+                                    <div style={{ fontSize: 10, fontWeight: 800, color: "#A084FF", letterSpacing: "0.1em" }}>BONUS #{item.num}</div>
                                 </div>
                                 <h4 style={{ fontSize: 20, fontWeight: 800, color: "#fff", marginBottom: 12 }}>{item.title}</h4>
-                                <p style={{ fontSize: 15, color: "#9CA3AF", lineHeight: 1.6, marginBottom: 20 }}>{item.desc}</p>
-                                <div style={{ fontSize: 14, color: "#4B5563" }}>Valor: <span style={{ color: "#fff", fontWeight: 700 }}>{item.val}</span></div>
+                                <p style={{ fontSize: 15, color: "#A6A8B6", lineHeight: 1.6, marginBottom: 20 }}>{item.desc}</p>
+                                <div style={{ fontSize: 14, color: "#6B6E7B" }}>Valor: <span style={{ color: "#fff", fontWeight: 700 }}>{item.val}</span></div>
                             </div>
                         ))}
                     </div>
@@ -1572,8 +1570,8 @@ export default function Home() {
                     {/* SUPER BONUS EXTRA: RESEARCH */}
                     <div style={{
                         marginTop: 40,
-                        background: "linear-gradient(135deg, rgba(139, 92, 246,0.15) 0%, rgba(139, 92, 246,0.05) 100%)",
-                        border: "1px solid #8B5CF6",
+                        background: "linear-gradient(135deg, rgba(110, 56, 247,0.15) 0%, rgba(110, 56, 247,0.05) 100%)",
+                        border: "1px solid #6E38F7",
                         borderRadius: 32,
                         padding: "48px 32px",
                         maxWidth: 1100,
@@ -1582,9 +1580,9 @@ export default function Home() {
                         position: "relative",
                         overflow: "hidden"
                     }}>
-                        <div style={{ position: "absolute", top: 0, left: "50%", transform: "translateX(-50%)", width: "100%", height: "100%", background: "radial-gradient(ellipse 60% 60% at 50% 0%, rgba(139, 92, 246,0.2) 0%, transparent 70%)", pointerEvents: "none" }}></div>
+                        <div style={{ position: "absolute", top: 0, left: "50%", transform: "translateX(-50%)", width: "100%", height: "100%", background: "radial-gradient(ellipse 60% 60% at 50% 0%, rgba(110, 56, 247,0.2) 0%, transparent 70%)", pointerEvents: "none" }}></div>
                         <div style={{ position: "relative", zIndex: 2 }}>
-                            <div style={{ background: "#8B5CF6", color: "#fff", fontSize: 11, fontWeight: 900, padding: "6px 16px", borderRadius: 100, display: "inline-block", marginBottom: 24 }}>SISTEMA DE INVESTIGACIÓN (VALORADO EN $199 USD)</div>
+                            <div style={{ background: "#6E38F7", color: "#fff", fontSize: 11, fontWeight: 900, padding: "6px 16px", borderRadius: 100, display: "inline-block", marginBottom: 24 }}>SISTEMA DE INVESTIGACIÓN (VALORADO EN $199 USD)</div>
                             <h3 style={{ fontSize: "clamp(24px, 4vw, 36px)", fontWeight: 900, color: "#fff", marginBottom: 16 }}>
                                 Análisis e Investigación de Mercado <span className="gradient-text">Nivel Dios</span>
                             </h3>
@@ -1608,12 +1606,12 @@ export default function Home() {
             <section style={{ padding: "120px 24px", background: "transparent", scrollMarginTop: "100px" }} id="precio" >
                 <div style={{ maxWidth: 1100, margin: "0 auto", textAlign: "center" }}>
                     <h2 style={{ fontSize: "clamp(32px, 5vw, 48px)", fontWeight: 900, marginBottom: 16 }}>Empieza a escalar tu Ecommerce hoy</h2>
-                    <p style={{ fontSize: 18, color: "#9CA3AF", marginBottom: 64 }}>Acceso inmediato a todas las herramientas. Sin contratos.</p>
+                    <p style={{ fontSize: 18, color: "#A6A8B6", marginBottom: 64 }}>Acceso inmediato a todas las herramientas. Sin contratos.</p>
 
                     {/* Inclusion Breakdown List */}
                     <div style={{
-                        background: "#08080C",
-                        border: "1px solid rgba(139, 92, 246,0.2)",
+                        background: "#0C0D11",
+                        border: "1px solid rgba(110, 56, 247,0.2)",
                         borderRadius: 32,
                         padding: "48px",
                         marginBottom: 64,
@@ -1623,7 +1621,7 @@ export default function Home() {
                         margin: "0 auto 64px",
                         textAlign: "left"
                     }}>
-                        <div style={{ fontSize: 12, fontWeight: 900, color: "#8B5CF6", letterSpacing: "0.2em", marginBottom: 32, textAlign: "center" }}>TODO LO QUE INCLUYE:</div>
+                        <div style={{ fontSize: 12, fontWeight: 900, color: "#A084FF", letterSpacing: "0.2em", marginBottom: 32, textAlign: "center" }}>TODO LO QUE INCLUYE:</div>
                         <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
                             {[
                                 { t: "Generador de Volumen Industrial", v: "$359" },
@@ -1637,9 +1635,9 @@ export default function Home() {
                             ].map((item, idx) => (
                                 <div key={idx} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 15, borderBottom: idx !== 9 ? "1px solid rgba(255,255,255,0.03)" : "none", paddingBottom: idx !== 9 ? 16 : 0 }}>
                                     <div style={{ color: "#fff", display: "flex", alignItems: "center", gap: 12 }}>
-                                        <div style={{ color: "#10B981", fontWeight: 900 }}>✓</div> {item.t}
+                                        <div style={{ color: "#3DD68C", fontWeight: 900 }}>✓</div> {item.t}
                                     </div>
-                                    <div style={{ color: "#C4B5FD", fontWeight: 700 }}>{item.v}</div>
+                                    <div style={{ color: "#B9A3FF", fontWeight: 700 }}>{item.v}</div>
                                 </div>
                             ))}
                         </div>
@@ -1647,8 +1645,8 @@ export default function Home() {
 
                     {/* Main Pricing Card */}
                     <div style={{
-                        background: "#08080C",
-                        border: "2px solid #8B5CF6",
+                        background: "#0C0D11",
+                        border: "2px solid #6E38F7",
                         borderRadius: 40,
                         padding: "80px 40px",
                         position: "relative",
@@ -1656,7 +1654,7 @@ export default function Home() {
                         maxWidth: 700,
                         margin: "0 auto",
                         textAlign: "center",
-                        boxShadow: "0 40px 100px rgba(139, 92, 246,0.15)",
+                        boxShadow: "0 40px 100px rgba(110, 56, 247,0.15)",
                         overflow: "hidden"
                     }} className="mobile-full-padding">
                         {/* Launch Badge */}
@@ -1665,7 +1663,7 @@ export default function Home() {
                             top: 0,
                             left: "50%",
                             transform: "translateX(-50%)",
-                            background: "#8B5CF6",
+                            background: "#6E38F7",
                             color: "#fff",
                             fontSize: 12,
                             fontWeight: 900,
@@ -1679,7 +1677,7 @@ export default function Home() {
                             <div style={{
                                 background: "rgba(16, 185, 129, 0.1)",
                                 border: "1px solid rgba(16, 185, 129, 0.2)",
-                                color: "#10B981",
+                                color: "#3DD68C",
                                 fontSize: 13,
                                 fontWeight: 800,
                                 padding: "6px 20px",
@@ -1690,14 +1688,14 @@ export default function Home() {
 
                             <div style={{ display: "flex", alignItems: "baseline", justifyContent: "center", gap: 8 }}>
                                 <span style={{ fontSize: "clamp(60px, 12vw, 96px)", fontWeight: 900, color: "#fff", letterSpacing: "-0.04em" }}>$27</span>
-                                <span style={{ fontSize: 24, color: "#4B5563", fontWeight: 700 }}>USD</span>
+                                <span style={{ fontSize: 24, color: "#6B6E7B", fontWeight: 700 }}>USD</span>
                             </div>
                             <div style={{ marginTop: 24, marginBottom: 12 }}>
-                                <span style={{ fontSize: 22, color: "#fff", fontWeight: 900, background: "rgba(139, 92, 246,0.2)", border: "1px solid rgba(139, 92, 246,0.4)", padding: "12px 32px", borderRadius: 100, display: "inline-block", letterSpacing: "0.02em" }}>
+                                <span style={{ fontSize: 22, color: "#fff", fontWeight: 900, background: "rgba(110, 56, 247,0.2)", border: "1px solid rgba(110, 56, 247,0.4)", padding: "12px 32px", borderRadius: 100, display: "inline-block", letterSpacing: "0.02em" }}>
                                     Pago Único · Acceso de Por Vida
                                 </span>
                             </div>
-                            <div style={{ marginTop: 16, background: "rgba(139, 92, 246, 0.1)", border: "1px solid rgba(139, 92, 246, 0.2)", color: "#8B5CF6", fontSize: 14, fontWeight: 800, padding: "8px 24px", borderRadius: 100, display: "inline-flex", alignItems: "center", gap: 8 }}>
+                            <div style={{ marginTop: 16, background: "rgba(110, 56, 247, 0.1)", border: "1px solid rgba(110, 56, 247, 0.2)", color: "#A084FF", fontSize: 14, fontWeight: 800, padding: "8px 24px", borderRadius: 100, display: "inline-flex", alignItems: "center", gap: 8 }}>
                                 ⚠️ ATENCIÓN: Quedan {cupos} de los 100 cupos para esta oferta
                             </div>
                         </div>
@@ -1710,28 +1708,28 @@ export default function Home() {
                                 "Soporte y actualizaciones"
                             ].map(feat => (
                                 <div key={feat} style={{ display: "flex", alignItems: "center", gap: 16, fontSize: 18, color: "#D1D5DB", fontWeight: 600 }}>
-                                    <div style={{ color: "#8B5CF6", fontSize: 20 }}>✓</div> {feat}
+                                    <div style={{ color: "#A084FF", fontSize: 20 }}>✓</div> {feat}
                                 </div>
                             ))}
                         </div>
 
-                        <a href={MONTHLY_CHECKOUT_URL} className="btn-primary" style={{ width: "100%", justifyContent: "center", padding: "24px 40px", borderRadius: 20, fontSize: 24, fontWeight: 900, boxShadow: "0 20px 40px rgba(139, 92, 246,0.3)" }}>
+                        <a href={MONTHLY_CHECKOUT_URL} className="btn-primary" style={{ width: "100%", justifyContent: "center", padding: "24px 40px", borderRadius: 20, fontSize: 24, fontWeight: 900, boxShadow: "0 20px 40px rgba(110, 56, 247,0.3)" }}>
                             Acceder a la APP Con Descuento &rarr;
                         </a>
 
                         <div style={{ marginTop: 40, display: "flex", flexDirection: "column", gap: 24, alignItems: "center" }}>
-                            <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" style={{ color: "#10B981", textDecoration: "none", fontSize: 16, fontWeight: 700, display: "flex", alignItems: "center", gap: 10 }}>
+                            <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" style={{ color: "#3DD68C", textDecoration: "none", fontSize: 16, fontWeight: 700, display: "flex", alignItems: "center", gap: 10 }}>
                                 <MessageSquare size={20} /> ¿Dudas? Escríbenos por WhatsApp
                             </a>
 
                             <div style={{ display: "flex", gap: 32, flexWrap: "wrap", justifyContent: "center" }}>
-                                <div style={{ fontSize: 11, color: "#4B5563", display: "flex", alignItems: "center", gap: 6, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                                <div style={{ fontSize: 11, color: "#6B6E7B", display: "flex", alignItems: "center", gap: 6, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.05em" }}>
                                     <Shield size={14} /> Pago Seguro
                                 </div>
-                                <div style={{ fontSize: 11, color: "#4B5563", display: "flex", alignItems: "center", gap: 6, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                                <div style={{ fontSize: 11, color: "#6B6E7B", display: "flex", alignItems: "center", gap: 6, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.05em" }}>
                                     <Zap size={14} /> Acceso Inmediato
                                 </div>
-                                <div style={{ fontSize: 11, color: "#4B5563", display: "flex", alignItems: "center", gap: 6, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                                <div style={{ fontSize: 11, color: "#6B6E7B", display: "flex", alignItems: "center", gap: 6, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.05em" }}>
                                     <Clock size={14} /> Un solo pago
                                 </div>
                             </div>
@@ -1751,21 +1749,21 @@ export default function Home() {
                     padding: "80px 40px",
                     textAlign: "center"
                 }}>
-                    <div style={{ color: "#8B5CF6", fontSize: 12, fontWeight: 900, letterSpacing: "0.2em", marginBottom: 24, display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
+                    <div style={{ color: "#A084FF", fontSize: 12, fontWeight: 900, letterSpacing: "0.2em", marginBottom: 24, display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
                         <Shield size={16} /> CERO RIESGO PARA TI
                     </div>
                     <h2 style={{ fontSize: "clamp(32px, 5vw, 48px)", fontWeight: 900, marginBottom: 32 }}>Garantía de Funcionamiento 72hs</h2>
-                    <p style={{ fontSize: 14, fontStyle: "italic", color: "#4B5563", marginBottom: 48 }}>
+                    <p style={{ fontSize: 14, fontStyle: "italic", color: "#6B6E7B", marginBottom: 48 }}>
                         ClickADS no es para curiosos. Es para dueños de productos físicos que quieren escalar con volumen real.
                     </p>
                     <div style={{ display: "flex", gap: 32, justifyContent: "center", flexWrap: "wrap", borderTop: "1px solid rgba(255,255,255,0.05)", paddingTop: 40 }}>
-                        <div style={{ fontSize: 11, color: "#6B7280", display: "flex", alignItems: "center", gap: 8, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                        <div style={{ fontSize: 11, color: "#8B8E9C", display: "flex", alignItems: "center", gap: 8, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.05em" }}>
                             <Shield size={14} /> REEMBOLSO GARANTIZADO
                         </div>
-                        <div style={{ fontSize: 11, color: "#6B7280", display: "flex", alignItems: "center", gap: 8, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                        <div style={{ fontSize: 11, color: "#8B8E9C", display: "flex", alignItems: "center", gap: 8, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.05em" }}>
                             <MessageSquare size={14} /> SOPORTE POR EMAIL
                         </div>
-                        <div style={{ fontSize: 11, color: "#6B7280", display: "flex", alignItems: "center", gap: 8, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                        <div style={{ fontSize: 11, color: "#8B8E9C", display: "flex", alignItems: "center", gap: 8, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.05em" }}>
                             <Clock size={14} /> PROCESO EN 24HS
                         </div>
                     </div>
@@ -1818,15 +1816,13 @@ export default function Home() {
             {/* Footer */}
             <footer style={{ padding: "80px 24px 40px", borderTop: "1px solid rgba(255,255,255,0.05)", textAlign: "center" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 10, justifyContent: "center", marginBottom: 24 }}>
-                    <Image src="/logo.png" alt="ClickADS Logo" width={120} height={40} style={{ height: 40, width: "auto", objectFit: "contain" }} />
-                    <span style={{ fontSize: 24, fontWeight: 900, letterSpacing: "-0.04em", color: "#fff" }}>
-                        Click<span style={{ color: "#8B5CF6" }}>Ads</span>
-                    </span>
+                    <img src="/brand/isotipo.svg" alt="" style={{ height: 40, width: 40 }} />
+                        <img src="/brand/logotipo-negativo.png" alt="ClickAds" style={{ height: 31, width: "auto" }} />
                 </div>
-                <p style={{ color: "#4B5563", fontSize: 14, marginBottom: 32, maxWidth: 600, margin: "0 auto 32px" }}>
+                <p style={{ color: "#6B6E7B", fontSize: 14, marginBottom: 32, maxWidth: 600, margin: "0 auto 32px" }}>
                     Revolucionando el testeo de creativos con Inteligencia Artificial Industrial.
                 </p>
-                <div style={{ display: "flex", justifyContent: "center", gap: 32, fontSize: 14, color: "#9CA3AF" }}>
+                <div style={{ display: "flex", justifyContent: "center", gap: 32, fontSize: 14, color: "#A6A8B6" }}>
                     <a href={WHATSAPP_URL} style={{ textDecoration: "none", color: "inherit" }}>Soporte WhatsApp</a>
                     <a href="#" style={{ textDecoration: "none", color: "inherit" }}>Términos</a>
                     <a href="#" style={{ textDecoration: "none", color: "inherit" }}>Privacidad</a>

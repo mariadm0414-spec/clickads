@@ -4,11 +4,11 @@ import Link from "next/link";
 
 export default function RefundPolicy() {
     return (
-        <div style={{ background: "#030303", minHeight: "100vh", color: "#fff", fontFamily: "'Inter', sans-serif", padding: "80px 24px" }}>
+        <div style={{ background: "#0C0D11", minHeight: "100vh", color: "#fff", fontFamily: "'Inter', sans-serif", padding: "80px 24px" }}>
             <div style={{ maxWidth: 800, margin: "0 auto" }}>
-                <Link href="/" style={{ color: "#8B5CF6", textDecoration: "none", display: "inline-block", marginBottom: 40, fontWeight: 700 }}>&larr; Volver al inicio</Link>
+                <Link href="/" style={{ color: "#A084FF", textDecoration: "none", display: "inline-block", marginBottom: 40, fontWeight: 700 }}>&larr; Volver al inicio</Link>
                 <h1 style={{ fontSize: "clamp(32px, 5vw, 48px)", fontWeight: 900, marginBottom: 40, letterSpacing: "-0.03em" }}>Refund Policy (Políticas de Reembolso)</h1>
-                <div style={{ color: "#9CA3AF", fontSize: 16, lineHeight: 1.8, display: "flex", flexDirection: "column", gap: 24 }}>
+                <div style={{ color: "#A6A8B6", fontSize: 16, lineHeight: 1.8, display: "flex", flexDirection: "column", gap: 24 }}>
                     <p>Última actualización: Abril de 2026</p>
 
                     <h2 style={{ color: "#fff", fontSize: 24, fontWeight: 800, marginTop: 24 }}>1. Garantía de Satisfacción</h2>
