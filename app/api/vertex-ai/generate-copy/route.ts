@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import { apimartGenAI, apimartText, APIMART_TEXT_MODEL } from "../../../lib/apimart";
 
 export const maxDuration = 300;
 
@@ -65,34 +65,32 @@ export async function POST(req: NextRequest) {
                     // Opcionalmente podemos dejar que caiga al fallback, pero mejor informar el error.
                 }
             } catch (err) {
-                console.error("OpenAI Copy Error, trying Gemini fallback...", err);
+                console.error("OpenAI Copy Error, trying APIMart fallback...", err);
             }
         }
 
-        // Fallback to Gemini if OpenAI fails or is not configured
+        // Fallback to APIMart if OpenAI fails or is not configured
         if (!apiKey) {
-            return NextResponse.json({ error: "OpenAI falló o no está configurado, y no hay Gemini API Key en el cliente." }, { status: 400 });
+            return NextResponse.json({ error: "OpenAI falló o no está configurado, y no hay API Key de APIMart en el cliente." }, { status: 400 });
         }
 
-        const genAI = new GoogleGenerativeAI(apiKey);
-        const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
+        const ai = apimartGenAI(apiKey);
 
         const prompt = `Actúa como un Copywriter experto. Genera un ad copy de alta conversión en ESPAÑOL para el producto "${productName}" 
         dirigido a "${targetAudience}" con el ángulo "${angle}". 
         Usa emojis, estructura persuasiva y un llamado a la acción claro.
         Responde solo con el texto del anuncio.`;
 
-        let result;
+        const parts: any[] = [{ text: prompt }];
         if (imageBase64) {
-            result = await model.generateContent([
-                prompt,
-                { inlineData: { data: imageBase64, mimeType: mimeType || "image/jpeg" } }
-            ]);
-        } else {
-            result = await model.generateContent(prompt);
+            parts.push({ inlineData: { data: imageBase64, mimeType: mimeType || "image/jpeg" } });
         }
+        const result = await ai.models.generateContent({
+            model: APIMART_TEXT_MODEL,
+            contents: [{ role: "user", parts }]
+        });
 
-        const text = result.response.text();
+        const text = apimartText(result);
         return NextResponse.json({ success: true, copy: text });
 
     } catch (error: any) {
