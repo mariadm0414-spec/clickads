@@ -474,6 +474,15 @@ export default function Home() {
                             Ver cómo funciona
                         </button>
                     </div>
+
+                    {/* Prueba social */}
+                    <div style={{ marginTop: 40, display: "inline-flex", alignItems: "center", gap: 16, padding: "14px 24px", borderRadius: 20, background: "rgba(110, 56, 247, 0.10)", border: "1px solid rgba(110, 56, 247, 0.28)", textAlign: "left" }}>
+                        <span style={{ fontFamily: "var(--font-display)", fontSize: 36, fontWeight: 800, lineHeight: 1, color: "#A084FF", letterSpacing: "-0.02em" }}>+5.000</span>
+                        <span style={{ fontSize: 15, lineHeight: 1.4, color: "#E5E7EB", fontWeight: 500 }}>
+                            usuarios nos eligen.<br />
+                            <strong style={{ color: "#fff", fontWeight: 600 }}>La fábrica de creativos con más usuarios en LATAM.</strong>
+                        </span>
+                    </div>
                 </div>
             </section>
 
