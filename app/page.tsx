@@ -431,70 +431,41 @@ export default function Home() {
                 </div>
             </nav>
 
-            {/* Galaxy Starfield Hero */}
-            
-
-<section className="hero-section" style={{ padding: "100px 24px 80px", position: "relative", overflow: "hidden", background: "transparent", minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                
-                {/* Floating Images (Ads) */}
-                <div className="mobile-hide" style={{ position: "absolute", top: "5%", left: "8%", width: 200, borderRadius: 16, overflow: "hidden", border: "1px solid rgba(255,255,255,0.1)", transform: "rotate(-4deg)", zIndex: 0, boxShadow: "0 20px 40px rgba(0,0,0,0.5)" }}>
-                    <img src="/imagenes-creadas/fem_1779245634093.jpg" alt="Generated Ad 1" style={{ width: "100%", height: "auto", display: "block" }} />
-                </div>
-                <div className="mobile-hide" style={{ position: "absolute", bottom: "5%", left: "15%", width: 240, borderRadius: 16, overflow: "hidden", border: "1px solid rgba(255,255,255,0.1)", transform: "rotate(3deg)", zIndex: 0, boxShadow: "0 20px 40px rgba(0,0,0,0.5)" }}>
-                    <img src="/imagenes-creadas/nad_boost_1779245622880.jpg" alt="Generated Ad 2" style={{ width: "100%", height: "auto", display: "block" }} />
-                </div>
-                <div className="mobile-hide" style={{ position: "absolute", top: "15%", right: "8%", width: 180, borderRadius: 16, overflow: "hidden", border: "1px solid rgba(255,255,255,0.1)", transform: "rotate(5deg)", zIndex: 0, boxShadow: "0 20px 40px rgba(0,0,0,0.5)" }}>
-                    <img src="/imagenes-creadas/gomitas_de_vinagre_de_manzana_1779245608634.jpg" alt="Generated Ad 3" style={{ width: "100%", height: "auto", display: "block" }} />
-                </div>
-                <div className="mobile-hide" style={{ position: "absolute", bottom: "0%", right: "8%", width: 240, borderRadius: 16, overflow: "hidden", border: "1px solid rgba(255,255,255,0.1)", transform: "rotate(-2deg)", zIndex: 0, boxShadow: "0 20px 40px rgba(0,0,0,0.5)" }}>
-                    <img src="/imagenes-creadas/shampoo_control_grasa_1779245599622.jpg" alt="Generated Ad 4" style={{ width: "100%", height: "auto", display: "block" }} />
-                </div>
-
-                <div style={{ maxWidth: 800, margin: "0 auto", textAlign: "center", position: "relative", zIndex: 2, width: "100%" }}>
-                    <div
-                        style={{ border: "1px solid rgba(255,255,255,0.15)", color: "#A6A8B6", fontSize: 11, fontWeight: 700, padding: "8px 24px", borderRadius: 100, display: "inline-flex", alignItems: "center", gap: 8, marginBottom: 40, letterSpacing: "0.1em", textTransform: "uppercase", background: "rgba(0,0,0,0.3)", backdropFilter: "blur(10px)" }}
-                    >
-                        SISTEMA DE VOLUMEN PARA META ADS
+            {/* Hero: misma estructura que infoboost.digital (eyebrow, titular, bajada, CTA, demo, checks, mini FAQ) */}
+            <section className="hero-section" style={{ padding: isMobile ? "56px 20px 64px" : "72px 24px 96px", position: "relative", overflow: "hidden", background: "radial-gradient(ellipse 70% 50% at 50% 30%, rgba(110, 56, 247, 0.22), transparent 70%)" }}>
+                <div style={{ maxWidth: 1000, margin: "0 auto", textAlign: "center", position: "relative", zIndex: 2 }}>
+                    <div style={{ color: "#A084FF", fontSize: 12, fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 24 }}>
+                        La fábrica de creativos con más usuarios en LATAM
                     </div>
 
-                    <h1 style={{ fontSize: "clamp(48px, 8vw, 84px)", fontWeight: 700, lineHeight: 1.05, letterSpacing: "-0.04em", marginBottom: 32, color: "#fff" }}>
-                        Crea +100 anuncios que venden en menos de 5 minutos.<br/>
-                        Sin diseñador, sin grabar, sin promptear.
+                    <h1 style={{ fontSize: "clamp(40px, 7vw, 76px)", fontWeight: 800, lineHeight: 1.05, letterSpacing: "-0.03em", margin: "0 auto 28px", color: "#fff", maxWidth: 940 }}>
+                        Crea +100 anuncios que venden <span style={{ color: "#A084FF" }}>en menos de 5 minutos</span>.
                     </h1>
 
-                    <p style={{ fontSize: 18, color: "#A6A8B6", maxWidth: 550, margin: "0 auto 48px", lineHeight: 1.6, fontWeight: 400 }}>
-                        No gana el que hace el anuncio perfecto: gana el que prueba 100 y se queda con el que vende. Cargas tu producto una vez y descargas los 100 anuncios enteros con ángulos de venta distintos, con tu marca, lista para subir a Meta esta tarde.
+                    <p style={{ fontSize: isMobile ? 17 : 19, color: "#fff", maxWidth: 640, margin: "0 auto 10px", lineHeight: 1.5, fontWeight: 600 }}>
+                        No gana el que hace el anuncio perfecto. <span style={{ color: "#A084FF" }}>Gana el que prueba 100 y se queda con el que vende.</span>
+                    </p>
+                    <p style={{ fontSize: isMobile ? 16 : 17, color: "#A6A8B6", maxWidth: 640, margin: "0 auto 36px", lineHeight: 1.6 }}>
+                        Cargas tu producto una vez y descargas tus anuncios con ángulos de venta distintos, con tu marca y listos para Meta.
                     </p>
 
-                    <div style={{ display: "flex", gap: 16, justifyContent: "center" }} className="mobile-stack">
-                        <a href="#precio" className="btn-primary btn-cta pulse-btn" style={{ background: "#6E38F7", borderRadius: 100, padding: "18px 36px", fontSize: 16, fontWeight: 600, boxShadow: "0 0 40px rgba(160, 132, 255,0.4)", display: "inline-flex", alignItems: "center", gap: 8, textDecoration: "none", border: "none" }}>
-                            Quiero mis creativos →
-                        </a>
-                        <button onClick={() => window.scrollTo({ top: 800, behavior: 'smooth' })} style={{ background: "transparent", border: "1px solid rgba(255,255,255,0.2)", color: "#fff", fontWeight: 600, fontSize: 16, padding: "18px 36px", borderRadius: 100, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 8, transition: "background 0.2s" }} className="hover:bg-white/5">
-                            Ver cómo funciona
-                        </button>
-                    </div>
+                    <a href="#precio" className="btn-primary btn-cta" style={{ background: "#6E38F7", borderRadius: 100, padding: "16px 40px", display: "inline-flex", flexDirection: "column", alignItems: "center", gap: 2, textDecoration: "none", border: "none", boxShadow: "0 12px 32px rgba(110, 56, 247, 0.28)" }}>
+                        <span style={{ fontSize: 17, fontWeight: 600, color: "#fff" }}>Acceso de por vida a $27 →</span>
+                        <span style={{ fontSize: 12, fontWeight: 500, color: "rgba(255,255,255,0.8)" }}>Pago único</span>
+                    </a>
 
-                    {/* Prueba social */}
-                    <div style={{ marginTop: 40, display: "inline-flex", alignItems: "center", gap: 16, padding: "14px 24px", borderRadius: 20, background: "rgba(110, 56, 247, 0.10)", border: "1px solid rgba(110, 56, 247, 0.28)", textAlign: "left" }}>
-                        <span style={{ fontFamily: "var(--font-display)", fontSize: 36, fontWeight: 800, lineHeight: 1, color: "#A084FF", letterSpacing: "-0.02em" }}>+5.000</span>
-                        <span style={{ fontSize: 15, lineHeight: 1.4, color: "#E5E7EB", fontWeight: 500 }}>
-                            usuarios nos eligen.<br />
-                            <strong style={{ color: "#fff", fontWeight: 600 }}>La fábrica de creativos con más usuarios en LATAM.</strong>
-                        </span>
-                    </div>
-                </div>
-            </section>
-
-            {/* VSL Video Section */}
-            <section style={{ padding: "0 24px 100px", background: "transparent", position: "relative", zIndex: 3 }}>
-                <div style={{ textAlign: "center" }}>
-                    <h2 style={{ fontSize: "clamp(32px, 6vw, 48px)", fontWeight: 900, marginBottom: 40 }}>La app por dentro <span className="gradient-text">se ve así:</span></h2>
-                    
-                    <div style={{ maxWidth: 800, margin: "0 auto", borderRadius: 32, overflow: "hidden", border: "1px solid rgba(110, 56, 247,0.25)", boxShadow: "0 30px 80px rgba(110, 56, 247,0.2), 0 0 0 1px rgba(110, 56, 247,0.1)", position: "relative", zIndex: 10 }}>
+                    {/* Demo de la app en marco de navegador */}
+                    <div style={{ maxWidth: 980, margin: "48px auto 0", borderRadius: 28, overflow: "hidden", border: "1px solid rgba(110, 56, 247, 0.45)", background: "#101216", boxShadow: "0 30px 80px rgba(110, 56, 247, 0.22)" }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 16px", borderBottom: "1px solid #2A2B35" }}>
+                            <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#2A2B35" }} />
+                            <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#2A2B35" }} />
+                            <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#2A2B35" }} />
+                            <span style={{ flex: 1, textAlign: "center", fontSize: 12, color: "#8B8E9C" }}>clickads.tech · Así funciona ClickAds</span>
+                        </div>
                         <div style={{ position: "relative", paddingBottom: "56.25%", height: 0 }}>
                             <iframe
                                 src="https://www.loom.com/embed/ed1a8c2042b94607aaa17c909f3fdb9b"
+                                title="Así funciona ClickAds"
                                 frameBorder="0"
                                 allowFullScreen
                                 style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%" }}
@@ -502,6 +473,35 @@ export default function Home() {
                         </div>
                     </div>
 
+                    {/* Checks */}
+                    <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: isMobile ? "10px 18px" : "10px 28px", margin: "32px auto 32px", fontSize: 15, color: "#A6A8B6" }}>
+                        {["+5.000 usuarios en LATAM", "Listo en menos de 5 minutos", "Pago único de 27 USD", "Acceso inmediato"].map(t => (
+                            <span key={t} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                                <span style={{ color: "#3DD68C", fontWeight: 700 }}>✓</span> {t}
+                            </span>
+                        ))}
+                    </div>
+
+                    {/* Mini FAQ */}
+                    <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(4, 1fr)", gap: 16, textAlign: "left" }}>
+                        {[
+                            { q: "¿Por qué no con ChatGPT o Canva?", a: "Te dejan en modo artesano: una pieza a la vez. ClickAds te da 100 creativos con ángulos distintos para encontrar ganadores rápido." },
+                            { q: "¿Sirve para cualquier producto?", a: "Sí. Productos físicos, dropshipping u ofertas digitales, todos los que quieras." },
+                            { q: "¿Debo pagar mensual?", a: "No. Un solo pago y acceso de por vida, sin mensualidades." },
+                            { q: "¿Necesito ser diseñador?", a: "No. Subes la foto de tu producto, eliges el ángulo y ClickAds arma los anuncios." },
+                        ].map(item => (
+                            <div key={item.q} style={{ background: "rgba(255,255,255,0.03)", border: "1px solid #2A2B35", borderRadius: 20, padding: 20 }}>
+                                <div style={{ fontFamily: "var(--font-display)", fontSize: 17, fontWeight: 700, color: "#fff", marginBottom: 6 }}>{item.q}</div>
+                                <div style={{ fontSize: 14, lineHeight: 1.5, color: "#A6A8B6" }}>{item.a}</div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            </section>
+
+            {/* Cifras y etiquetas */}
+            <section style={{ padding: "0 24px 100px", background: "transparent", position: "relative", zIndex: 3 }}>
+                <div style={{ textAlign: "center" }}>
                     {/* Stats Grid */}
                     <div style={{
                         maxWidth: 800,
@@ -514,7 +514,7 @@ export default function Home() {
                         textAlign: "center"
                     }} className="mobile-grid-1">
                         <div style={{ borderRight: isMobile ? "none" : "1px solid rgba(255, 255, 255, 0.08)", borderBottom: isMobile ? "1px solid rgba(255, 255, 255, 0.08)" : "none", paddingBottom: isMobile ? 20 : 0, paddingTop: isMobile ? 0 : 0 }}>
-                            <div style={{ fontSize: "clamp(32px, 5vw, 44px)", fontWeight: 800, color: "#fff", letterSpacing: "-0.02em" }}>+1.100</div>
+                            <div style={{ fontSize: "clamp(32px, 5vw, 44px)", fontWeight: 800, color: "#fff", letterSpacing: "-0.02em" }}>+5.000</div>
                             <div style={{ fontSize: 13, color: "#8B8E9C", marginTop: 4, textTransform: "uppercase", fontWeight: 700, letterSpacing: "0.05em" }}>usuarios</div>
                         </div>
                         <div style={{ borderRight: isMobile ? "none" : "1px solid rgba(255, 255, 255, 0.08)", borderBottom: isMobile ? "1px solid rgba(255, 255, 255, 0.08)" : "none", paddingBottom: isMobile ? 20 : 0, paddingTop: isMobile ? 20 : 0 }}>
