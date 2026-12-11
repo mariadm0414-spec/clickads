@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useEffect, Fragment } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Home, Play, Sparkles, UploadCloud, Download, Loader2, Key, Layers, ArrowLeft, Users, PlayCircle, LogOut, Plus, Folder, Trash2, ChevronRight, ChevronDown, MessageSquare, ThumbsUp, Send, Library, Save, CheckCircle2, Minus, Bookmark, Palette, Type, Search, Edit3, Heart, Share2, Award, User, HelpCircle, Layout, Globe, TrendingUp, DollarSign, UserCheck, ShieldCheck, Video, X, Settings, Smile, Stethoscope, BookOpen, Newspaper, Calendar, Image, Camera, Box, ShieldAlert, Zap, Brain, Activity, ShieldOff, Target } from "lucide-react";
-import { ANGULOS_2027, ANGULOS_2027_INTRO } from "./angulos2027";
+import { ANGULOS_2027 } from "./angulos2027";
 import JSZip from "jszip";
 import Link from "next/link";
 import { supabase } from "@/app/lib/supabase";
@@ -103,6 +103,10 @@ export const AD_TYPES: AdType[] = [
 ];
 
 // --- Ganchos de copy (dolor, beneficio, urgencia, prueba social, curiosidad, escasez).
+// Ángulos nuevos 2027 (ver angulos2027.ts): se pueden elegir uno a uno en "Genera Creativos".
+// No entran en la generación por lotes, que sigue usando solo AD_TYPES.
+export const AD_TYPES_2027: AdType[] = ANGULOS_2027.map(a => ({ id: a.id, name: a.titulo, style: a.style, goal: a.goal }));
+
 // Se combinan con AD_TYPES para diversificar los creativos de un mismo lote: cada
 // creativo recibe una plantilla visual + un gancho distinto, no solo una copia
 // cosmética del mismo ángulo. ---
@@ -2481,7 +2485,7 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
         // count === 1: comportamiento idéntico al histórico (solo la plantilla elegida
         // manualmente, sin gancho forzado). count > 1: cada creativo del lote recibe su
         // propia combinación única de plantilla visual + gancho de copy.
-        const singleAdType = AD_TYPES.find(a => a.id === (angleId || "HERO")) || AD_TYPES.find(a => a.id === "HERO")!;
+        const singleAdType = [...AD_TYPES, ...AD_TYPES_2027].find(a => a.id === (angleId || "HERO")) || AD_TYPES.find(a => a.id === "HERO")!;
         const combos: CreativeCombo[] = count === 1
             ? [{ adType: singleAdType, hook: null }]
             : buildBatchCombos(count);
@@ -3940,7 +3944,6 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
                     <div className={`nav-item ${activeTab === 'research' ? 'active' : ''}`} onClick={() => setActiveTab('research')}><Search size={18} /> Investigación de Producto <span style={{ fontSize: 9, background: "#8B5CF6", color: "#fff", padding: "2px 6px", borderRadius: 4, marginLeft: 8, fontWeight: 900 }}>NUEVO</span></div>
                     <div className={`nav-item ${activeTab === 'objections' ? 'active' : ''}`} onClick={() => setActiveTab('objections')}><ShieldOff size={18} /> Destructor de Objeciones <span style={{ fontSize: 9, background: "#EF4444", color: "#fff", padding: "2px 6px", borderRadius: 4, marginLeft: 8, fontWeight: 900 }}>PRO</span></div>
                     <div className={`nav-item ${activeTab === 'angulos' ? 'active' : ''}`} onClick={() => { setActiveTab('angulos'); setActiveProjectId(null); }}><TrendingUp size={18} /> Buscar Ángulos <span style={{ fontSize: 9, background: "#10B981", color: "#fff", padding: "2px 6px", borderRadius: 4, marginLeft: 8, fontWeight: 900 }}>NUEVO</span></div>
-                    <div className={`nav-item ${activeTab === 'angulos_2027' ? 'active' : ''}`} onClick={() => { setActiveTab('angulos_2027'); setActiveProjectId(null); }}><Zap size={18} /> Ángulos nuevos 2027 <span style={{ fontSize: 9, background: "#F59E0B", color: "#fff", padding: "2px 6px", borderRadius: 4, marginLeft: 8, fontWeight: 900 }}>NUEVO</span></div>
                     <div className={`nav-item ${activeTab === 'comparador' ? 'active' : ''}`} onClick={() => { setActiveTab('comparador'); setActiveProjectId(null); }}><Target size={18} /> Comparar Productos <span style={{ fontSize: 9, background: "#10B981", color: "#fff", padding: "2px 6px", borderRadius: 4, marginLeft: 8, fontWeight: 900 }}>NUEVO</span></div>
                     <div className={`nav-item ${activeTab === 'paginas' ? 'active' : ''}`} onClick={() => { setActiveTab('paginas'); setActiveProjectId(null); }}><Globe size={18} /> Páginas de Producto <span style={{ fontSize: 9, background: "#EC4899", color: "#fff", padding: "2px 6px", borderRadius: 4, marginLeft: 8, fontWeight: 900 }}>NUEVO</span></div>
 
@@ -4404,6 +4407,40 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
                                                         </button>
                                                     ))}
                                                 </div>
+                                                <label style={{ display: "block", fontSize: 12, fontWeight: 800, color: activeProject?.primaryColor, margin: "20px 0 12px" }}>ÁNGULOS NUEVOS 2027 <span style={{ fontSize: 9, background: "#F59E0B", color: "#fff", padding: "2px 6px", borderRadius: 4, marginLeft: 6, fontWeight: 900 }}>NUEVO</span></label>
+                                                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 12 }}>
+                                                    {ANGULOS_2027.map(ang => (
+                                                        <button
+                                                            key={ang.id}
+                                                            title={ang.descripcion}
+                                                            onClick={() => setSelectedAngle(ang.id)}
+                                                            style={{
+                                                                padding: "10px 4px",
+                                                                borderRadius: 12,
+                                                                fontSize: 10,
+                                                                fontWeight: 800,
+                                                                cursor: "pointer",
+                                                                border: selectedAngle === ang.id ? `2px solid ${getIconColor(activeProject?.primaryColor)}` : "1px solid rgba(255,255,255,0.1)",
+                                                                background: selectedAngle === ang.id ? `${getIconColor(activeProject?.primaryColor)}20` : "transparent",
+                                                                color: selectedAngle === ang.id ? getIconColor(activeProject?.primaryColor) : "#9CA3AF"
+                                                            }}
+                                                        >
+                                                            {ang.titulo}
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                                {(() => {
+                                                    const sel = ANGULOS_2027.find(a => a.id === selectedAngle);
+                                                    if (!sel) return null;
+                                                    return (
+                                                        <div style={{ padding: 14, borderRadius: 12, border: "1px solid rgba(245, 158, 11, 0.2)", background: "rgba(245, 158, 11, 0.05)", marginBottom: 12 }}>
+                                                            <div style={{ fontSize: 12, color: "#D1D5DB", lineHeight: 1.5 }}>{sel.descripcion}</div>
+                                                            {sel.estructura && (
+                                                                <div style={{ fontSize: 11, color: "#FCD34D", fontWeight: 700, marginTop: 8 }}>{sel.estructura.join(" → ")}</div>
+                                                            )}
+                                                        </div>
+                                                    );
+                                                })()}
                                             </div>
                                             <button className="btn-primary" style={{ width: "100%", justifyContent: "center", background: activeProject?.primaryColor }} onClick={() => handleGenerate(selectedAngle, batchCount)} disabled={isLoading}>{isLoading ? <Loader2 className="animate-spin" /> : <><Sparkles /> Generar Creativos</>}</button>
                                             {isLoading && genProgress && (
@@ -7186,46 +7223,6 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
                                 </div>
                             </div>
                         )}
-                    </div>
-                )}
-
-                {activeTab === 'angulos_2027' && (
-                    <div style={{ width: "100%" }} className="anim-in">
-                        <div style={{ marginBottom: 32 }}>
-                            <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 8, display: "flex", alignItems: "center", gap: 12 }}>
-                                <Zap size={28} color="#F59E0B" /> Ángulos nuevos 2027
-                            </h1>
-                            <p style={{ color: "#9CA3AF" }}>{ANGULOS_2027.length} formatos de anuncios que venden (y venderán en 2027) sin parecer anuncios.</p>
-                        </div>
-
-                        <div className="glass-card" style={{ padding: 32, marginBottom: 32, borderColor: "rgba(245, 158, 11, 0.2)" }}>
-                            <div style={{ fontSize: 20, fontWeight: 900, marginBottom: 12 }}>{ANGULOS_2027_INTRO.titulo}</div>
-                            <p style={{ color: "#9CA3AF", lineHeight: 1.6, marginBottom: 16 }}>{ANGULOS_2027_INTRO.texto}</p>
-                            <div style={{ borderLeft: "3px solid #F59E0B", paddingLeft: 16, color: "#F59E0B", fontWeight: 700, fontStyle: "italic" }}>{ANGULOS_2027_INTRO.cita}</div>
-                        </div>
-
-                        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))", gap: 20 }}>
-                            {ANGULOS_2027.map((a) => (
-                                <div key={a.numero} className="glass-card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 12 }}>
-                                    <div style={{ fontSize: 11, fontWeight: 900, color: "#F59E0B", textTransform: "uppercase", letterSpacing: 1 }}>Idea #{a.numero}</div>
-                                    <div style={{ fontSize: 18, fontWeight: 900 }}>{a.titulo}</div>
-                                    <p style={{ color: "#9CA3AF", fontSize: 14, lineHeight: 1.6, margin: 0 }}>{a.descripcion}</p>
-                                    {a.estructura && (
-                                        <div style={{ marginTop: "auto", paddingTop: 12, borderTop: "1px solid rgba(255,255,255,0.06)" }}>
-                                            <div style={{ fontSize: 10, fontWeight: 900, color: "#6B7280", textTransform: "uppercase", marginBottom: 8 }}>Estructura</div>
-                                            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
-                                                {a.estructura.map((paso, i) => (
-                                                    <Fragment key={i}>
-                                                        {i > 0 && <ChevronRight size={14} color="#6B7280" />}
-                                                        <span style={{ fontSize: 12, fontWeight: 700, background: "rgba(245, 158, 11, 0.08)", border: "1px solid rgba(245, 158, 11, 0.2)", color: "#FCD34D", padding: "4px 10px", borderRadius: 999 }}>{paso}</span>
-                                                    </Fragment>
-                                                ))}
-                                            </div>
-                                        </div>
-                                    )}
-                                </div>
-                            ))}
-                        </div>
                     </div>
                 )}
 
