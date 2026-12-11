@@ -5,12 +5,13 @@ export class ImageDB {
     private projectsStore = "projects";
     private libraryStore = "library";
     private productPagesStore = "productPages";
+    private businessesStore = "businesses";
     private db: IDBDatabase | null = null;
 
     async init() {
         if (this.db) return this.db;
         return new Promise<IDBDatabase>((resolve, reject) => {
-            const request = indexedDB.open(this.dbName, 4); // Version upped to 4: + productPages store (páginas de producto / Oh My Ecom port)
+            const request = indexedDB.open(this.dbName, 5); // v5: + businesses store (proyectos = negocios con kit de marca)
             request.onerror = () => reject(request.error);
             request.onsuccess = () => {
                 this.db = request.result;
@@ -30,7 +31,31 @@ export class ImageDB {
                 if (!db.objectStoreNames.contains(this.productPagesStore)) {
                     db.createObjectStore(this.productPagesStore);
                 }
+                if (!db.objectStoreNames.contains(this.businessesStore)) {
+                    db.createObjectStore(this.businessesStore);
+                }
             };
+        });
+    }
+
+    /** Proyectos (negocios) del usuario + kit de marca. Copia local; la nube está en Supabase. */
+    async saveBusinesses(userId: string, businesses: any[]) {
+        await this.init();
+        return new Promise<void>((resolve, reject) => {
+            const transaction = this.db!.transaction([this.businessesStore], "readwrite");
+            const request = transaction.objectStore(this.businessesStore).put(businesses, userId);
+            request.onsuccess = () => resolve();
+            request.onerror = () => reject(request.error);
+        });
+    }
+
+    async getBusinesses(userId: string): Promise<any[]> {
+        await this.init();
+        return new Promise((resolve, reject) => {
+            const transaction = this.db!.transaction([this.businessesStore], "readonly");
+            const request = transaction.objectStore(this.businessesStore).get(userId);
+            request.onsuccess = () => resolve(request.result || []);
+            request.onerror = () => reject(request.error);
         });
     }
 

@@ -12,6 +12,9 @@ import { toPng, toJpeg } from "html-to-image";
 import { runWithConcurrency } from "@/app/lib/concurrency";
 import { withRetry, RetryableHttpError, parseRetryAfterMs } from "@/app/lib/retry";
 import { apimartFetch, APIMART_KEYS_URL } from "@/app/lib/apimart";
+import BrandKitPanel from "./BrandKitPanel";
+import { Business, BrandKit, acceptedKit, brandPromptBlock, brandForFrame, loadGoogleFont, newId, emptyKit, toPngDataUrl } from "./brandKit";
+import { pullAndMerge, pushBusinesses, deleteBusinessRemote, CloudState } from "@/app/lib/businessSync";
 
 const LIBRARY_OF_CLOSURES = [
     { cat: "Cierre Directo", text: "¿Te parece bien si te envío el enlace de pago ahora mismo para que aproveches la promoción?" },
@@ -203,6 +206,7 @@ export const UGC_REALISM_LEVELS: UgcRealismLevel[] = [
 interface Project {
     id: string;
     name: string;
+    businessId?: string; // proyecto (negocio) al que pertenece este producto
     productName?: string;
     targetAudience?: string;
     productPreview: string;
@@ -262,6 +266,7 @@ interface SavedAd {
     image: string;
     angle: string;
     projectName: string;
+    businessId?: string;
     savedAt: number;
     copy?: string;
 }
@@ -376,6 +381,15 @@ export default function Dashboard() {
     const [weekActivity, setWeekActivity] = useState<number[]>([0, 0, 0, 0, 0, 0, 0]);
     const [isLoading, setIsLoading] = useState(false);
     const [projects, setProjects] = useState<Project[]>([]);
+    // Proyectos = negocios. Cada uno tiene sus productos (Project.businessId) y su kit de marca.
+    const [businesses, setBusinesses] = useState<Business[]>([]);
+    const [businessesLoaded, setBusinessesLoaded] = useState(false);
+    const [activeBusinessId, setActiveBusinessId] = useState<string | null>(null);
+    const [cloudState, setCloudState] = useState<CloudState>("off");
+    const [showBusinessMenu, setShowBusinessMenu] = useState(false);
+    const [showNewBusinessModal, setShowNewBusinessModal] = useState(false);
+    const [newBusinessName, setNewBusinessName] = useState("");
+    const [newBusinessDesc, setNewBusinessDesc] = useState("");
     const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
     const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
     const [apiKey, setApiKey] = useState("");
@@ -1462,7 +1476,21 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
     const [newVideoUrl, setNewVideoUrl] = useState("");
     const [showApiModal, setShowApiModal] = useState(false);
     const [tempApiKey, setTempApiKey] = useState("");
-    const activeProject = projects.find(p => p.id === activeProjectId) || null;
+    const activeBusiness = businesses.find(b => b.id === activeBusinessId) || null;
+    const activeKit = acceptedKit(activeBusiness);
+    // Productos del proyecto (negocio) activo. Los que aún no tienen businessId se muestran
+    // hasta que la migración los asigne.
+    const bizProjects = projects.filter(p => !activeBusinessId || !p.businessId || p.businessId === activeBusinessId);
+    const activeProjectRaw = projects.find(p => p.id === activeProjectId) || null;
+    // Con un kit de marca ACEPTADO, el producto toma los colores, la fuente y el logo del kit:
+    // así todas las herramientas que leen activeProject (creativos, landing, etc.) usan el kit.
+    const activeProject: Project | null = activeProjectRaw && activeKit ? {
+        ...activeProjectRaw,
+        primaryColor: activeKit.colors.primary,
+        secondaryColor: activeKit.colors.secondary,
+        font: activeKit.headingFont,
+        logoPreview: activeKit.logo || activeProjectRaw.logoPreview,
+    } : activeProjectRaw;
 
     const [generatingCopyIndex, setGeneratingCopyIndex] = useState<number | null>(null);
 
@@ -1723,6 +1751,7 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
     // Library State
     const [library, setLibrary] = useState<SavedAd[]>([]);
     const [libProjectFilter, setLibProjectFilter] = useState("all");
+    const bizLibrary = library.filter(ad => !activeBusinessId || !ad.businessId || ad.businessId === activeBusinessId);
 
     // Helper for unique storage
     const getUKey = (base: string) => user ? `${base}_${user.email}` : base;
@@ -1855,6 +1884,103 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
         setLFaqs(activeProject.lFaqs || Array(10).fill({ q: "", a: "" }));
 
     }, [activeProjectId]);
+
+    // ===== Proyectos (negocios) + kit de marca =====
+    // Copia local en IndexedDB y sincronización con Supabase (tabla businesses).
+    useEffect(() => {
+        if (!user) return;
+        let cancelled = false;
+        (async () => {
+            const userId = (user as any).email || "global";
+            let local: Business[] = [];
+            try { local = await imageDB.getBusinesses(userId); } catch (e) { console.error(e); }
+            if (cancelled) return;
+            if (local.length) setBusinesses(local);
+            setCloudState("syncing");
+            let merged = local;
+            let state: CloudState = "error";
+            try { ({ merged, state } = await pullAndMerge(local)); } catch (e) { console.error(e); }
+            if (cancelled) return;
+            if (!merged.length) {
+                // Primera vez: se crea un proyecto con lo que ya existía.
+                const first: Business = { id: newId(), name: "Mi negocio", createdAt: Date.now(), updatedAt: Date.now() };
+                merged = [first];
+                if (state === "ok") state = await pushBusinesses([first]);
+            }
+            setBusinesses(merged);
+            setCloudState(state);
+            const saved = localStorage.getItem(getUKey("clickads_active_business"));
+            setActiveBusinessId(merged.some(b => b.id === saved) ? saved : merged[0].id);
+            setBusinessesLoaded(true);
+        })();
+        return () => { cancelled = true; };
+    }, [user]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    useEffect(() => {
+        if (!user || !businessesLoaded) return;
+        imageDB.saveBusinesses((user as any).email || "global", businesses).catch(console.error);
+    }, [businesses, businessesLoaded, user]);
+
+    useEffect(() => {
+        if (!user || !activeBusinessId) return;
+        localStorage.setItem(getUKey("clickads_active_business"), activeBusinessId);
+    }, [activeBusinessId, user]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    // Migración: los productos y anuncios guardados antes de existir los proyectos pasan al proyecto activo.
+    useEffect(() => {
+        if (!businessesLoaded || !activeBusinessId) return;
+        if (projects.some(p => !p.businessId)) setProjects(prev => prev.map(p => p.businessId ? p : { ...p, businessId: activeBusinessId }));
+        if (library.some(a => !a.businessId)) setLibrary(prev => prev.map(a => a.businessId ? a : { ...a, businessId: activeBusinessId }));
+    }, [businessesLoaded, activeBusinessId, projects, library]);
+
+    // Fuentes del kit activo disponibles en toda la app (vista previa en tarjetas y landing).
+    useEffect(() => {
+        loadGoogleFont(activeKit?.headingFont);
+        loadGoogleFont(activeKit?.bodyFont);
+    }, [activeKit?.headingFont, activeKit?.bodyFont]);
+
+    const syncBusiness = async (b: Business) => setCloudState(await pushBusinesses([b]));
+
+    const switchBusiness = (id: string) => {
+        setActiveBusinessId(id);
+        setActiveProjectId(null);
+        setLibProjectFilter("all");
+        setShowBusinessMenu(false);
+    };
+
+    const createBusiness = () => {
+        const name = newBusinessName.trim();
+        if (!name) return;
+        const b: Business = { id: newId(), name, description: newBusinessDesc.trim() || undefined, createdAt: Date.now(), updatedAt: Date.now() };
+        setBusinesses(prev => [...prev, b]);
+        switchBusiness(b.id);
+        setNewBusinessName("");
+        setNewBusinessDesc("");
+        setShowNewBusinessModal(false);
+        setActiveTab("brand_kit");
+        syncBusiness(b);
+        setToast({ msg: `Proyecto "${name}" creado. Ahora crea su kit de marca.`, type: 'success' });
+    };
+
+    const saveBrandKit = (kit: BrandKit) => {
+        if (!activeBusiness) return;
+        const b: Business = { ...activeBusiness, brandKit: kit, updatedAt: Date.now() };
+        setBusinesses(prev => prev.map(x => x.id === b.id ? b : x));
+        syncBusiness(b);
+    };
+
+    const deleteBusiness = async (id: string) => {
+        if (businesses.length <= 1) { setToast({ msg: "Debe quedar al menos un proyecto", type: 'error' }); return; }
+        const b = businesses.find(x => x.id === id);
+        const count = projects.filter(p => p.businessId === id).length;
+        if (!confirm(`¿Eliminar el proyecto "${b?.name}"${count ? ` y sus ${count} productos` : ""}? No se puede deshacer.`)) return;
+        const rest = businesses.filter(x => x.id !== id);
+        setBusinesses(rest);
+        setProjects(prev => prev.filter(p => p.businessId !== id));
+        setLibrary(prev => prev.filter(a => a.businessId !== id));
+        if (activeBusinessId === id) switchBusiness(rest[0].id);
+        setCloudState(await deleteBusinessRemote(id));
+    };
 
     // Persistencia de Proyectos con IndexedDB (Capacidad Ilimitada)
     useEffect(() => {
@@ -2061,6 +2187,7 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
         const newProject: Project = {
             id: Math.random().toString(36).substr(2, 9),
             name: projectNameInput,
+            businessId: activeBusinessId || undefined,
             productName: productNameInput,
             targetAudience: targetAudienceInput,
             productPreview: newProjectPreview || "",
@@ -2190,7 +2317,10 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
         1. BAN ON META-TEXT: DO NOT RENDER "${activeProject.primaryColor}" OR "${activeProject.secondaryColor}" AS TEXT.
         2. NO TECHNICAL LABELS: NEVER write "CABECERA", "SUBTITULAR", "TITULAR", etc.
         3. REGLA DE IDIOMA Y PRECISIÓN (MÁXIMA PRIORIDAD): TODO EL TEXTO DEBE ESTAR 100% EN ESPAÑOL. Usa el nombre exacto del producto. NUNCA uses sinónimos incorrectos (ej: no uses "GORRO" si el producto es un "SOMBRERO"). Usa ortografía perfecta. No escribas "INSCRÁLA AT ACIÓN" ni palabras inventadas.
-        4. FONT STYLE: USE VERY BOLD, CLEAN SANS-SERIF fonts.`;
+        4. FONT STYLE: ${activeKit ? `follow the BRAND KIT typography below (${activeKit.headingFont}-style headlines).` : "USE VERY BOLD, CLEAN SANS-SERIF fonts."}${brandPromptBlock(activeBusiness)}`;
+        // Formatos 2027: el kit solo tiñe los elementos diseñados; nunca pisa las reglas del formato.
+        const formatBrand = activeKit ? `
+BRAND KIT (secondary to the STRICT RULES): if the format has designed elements (backgrounds, badges, buttons, headline boxes), use the brand colors ${activeKit.colors.primary}, ${activeKit.colors.secondary} and ${activeKit.colors.accent}, and a ${activeKit.headingFont}-style typeface for designed headlines. Handwritten, screenshot or native-app text keeps the format's own look. Never write color codes or font names.` : "";
 
         const goalCtx = { outputLang, productName: activeProject.productName, targetAudience: activeProject.targetAudience };
 
@@ -2242,6 +2372,7 @@ VISUAL STYLE: ${adType.style}
 DO NOT turn it into a polished studio or lifestyle advertising photo unless the example is one. DO NOT add headlines, badges, buttons or decorations that the format does not have.
 PRODUCT: "${activeProject.productName || 'the product in image 1'}". TARGET AUDIENCE (use it ONLY to write the text; NEVER draw the audience, their pets, their family or their lifestyle in the image): "${activeProject.targetAudience || 'general'}".
 TEXT RULES: all visible text 100% in ${outputLang}, perfect spelling, exact product name, never render color codes or technical labels.${hookInstruction} ${customContext} ${priceOverlay} ${ctaOverlay} ASPECT RATIO: ${selectedOutputSize || '1:1'}.
+${formatBrand}
 REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                         : null;
                     const finalPrompt = formatPrompt ?? `Create a high quality commercial ad image. Professional photography style: ${adType.style}. AD CREATIVE OBJECTIVE: ${adType.goal(goalCtx)}.${hookInstruction} ${brandingContext} ${customContext} ${priceOverlay} ${ctaOverlay} DIMENSIONS: ${selectedOutputSize || '1:1'}. Variation ${index + 1}`;
@@ -2386,7 +2517,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
 
     const saveToLibrary = (image: string, angle: string, copy?: string) => {
         if (library.some(item => item.image === image)) { setToast({ msg: "Ya está en tu biblioteca", type: 'success' }); return; }
-        const newAd: SavedAd = { id: Math.random().toString(36).substr(2, 9), image, angle: angle || "Mix", projectName: activeProject?.name || "Global", savedAt: Date.now(), copy };
+        const newAd: SavedAd = { id: Math.random().toString(36).substr(2, 9), image, angle: angle || "Mix", projectName: activeProject?.name || "Global", businessId: activeBusinessId || undefined, savedAt: Date.now(), copy };
         const newLib = [newAd, ...library];
         setLibrary(newLib);
         setToast({ msg: "¡Guardado con éxito!", type: 'success' });
@@ -2547,7 +2678,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
             }
 
             const customContext = activeProject.userPrompt ? ` INSTRUCCIONES ADICIONALES: ${activeProject.userPrompt}.` : "";
-            const prompt = `Crea un gráfico para una landing page. DIMENSIONES: ${selectedOutputSize || '(447x800)'}. CATEGORÍA: ${landingCategory}. IDIOMA: ${language}. ${specificPrompt} ${customContext} ${colorStyle} ORTOGRAFÍA PERFECTA EN ${language}. CALIDAD 8K.`;
+            const prompt = `Crea un gráfico para una landing page. DIMENSIONES: ${selectedOutputSize || '(447x800)'}. CATEGORÍA: ${landingCategory}. IDIOMA: ${language}. ${specificPrompt} ${customContext} ${colorStyle}${brandPromptBlock(activeBusiness)} ORTOGRAFÍA PERFECTA EN ${language}. CALIDAD 8K.`;
 
             const url = "gemini-3.1-flash-image-preview"; // modelo servido por APIMart
             const res = await apimartFetch(apiKey, url, {
@@ -2998,6 +3129,8 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
         const w = pagesFrameRef.current?.contentWindow;
         if (!w) return;
         if (apiKey) w.postMessage({ type: "clickads-apimart-key", key: apiKey }, window.location.origin);
+        const brand = brandForFrame(activeBusiness);
+        w.postMessage(brand || { type: "clickads-brand", clear: true }, window.location.origin);
         if (pagePrefill) {
             w.postMessage({ type: "clickads-prefill", ...pagePrefill }, window.location.origin);
             setPagePrefill(null);
@@ -3016,6 +3149,13 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
     useEffect(() => {
         if (activeTab === 'paginas' && apiKey) pagesFrameRef.current?.contentWindow?.postMessage({ type: "clickads-apimart-key", key: apiKey }, window.location.origin);
     }, [apiKey, activeTab]);
+
+    // Kit de marca del proyecto → Página de Producto (colores y tipografías).
+    useEffect(() => {
+        if (activeTab !== 'paginas') return;
+        const brand = brandForFrame(activeBusiness);
+        pagesFrameRef.current?.contentWindow?.postMessage(brand || { type: "clickads-brand", clear: true }, window.location.origin);
+    }, [activeTab, activeBusinessId, activeKit?.updatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
 
 
     const handleObjections = async () => {
@@ -3460,6 +3600,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                 </div>
                 <nav style={{ display: "flex", flexDirection: "column", gap: 6, flex: 1, overflowY: 'auto' }} className="custom-scrollbar">
                     <div className={`nav-item ${activeTab === 'home' ? 'active' : ''}`} onClick={() => { setActiveTab('home'); setActiveProjectId(null); }}><Home size={18} /> Inicio</div>
+                    <div className={`nav-item ${activeTab === 'brand_kit' ? 'active' : ''}`} onClick={() => setActiveTab('brand_kit')}><Palette size={18} /> Kit de marca {activeBusiness && !activeKit && <span className="nav-badge">Crear</span>}</div>
                     <div className={`nav-item ${activeTab === 'generator' ? 'active' : ''}`} onClick={() => { setActiveTab('generator'); setActiveProjectId(null); }}><Sparkles size={18} /> Genera Creativos <span className="nav-badge">PRO</span></div>
                     <div className={`nav-item ${activeTab === 'paginas' ? 'active' : ''}`} onClick={() => { setActiveTab('paginas'); setActiveProjectId(null); }}><Globe size={18} /> Página de Producto <span className="nav-badge">PRO</span></div>
                     <div className={`nav-item ${activeTab === 'ugc_generator' ? 'active' : ''}`} onClick={() => { setActiveTab('ugc_generator'); setActiveProjectId(null); }}><Sparkles size={18} /> UGC Image Generator</div>
@@ -3482,6 +3623,47 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                     <div className={`nav-item ${activeTab === 'community' ? 'active' : ''}`} onClick={() => setActiveTab('community')}><Users size={18} /> Comunidad</div>
                     <div className={`nav-item ${activeTab === 'settings' ? 'active' : ''}`} onClick={() => setActiveTab('settings')}><Settings size={18} /> Configuración</div>
                 </nav>
+
+                {/* Proyecto activo (negocio) + selector */}
+                {user && activeBusiness && (
+                    <div style={{ position: "relative", margin: "16px 0 12px" }}>
+                        <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", color: "#6B7280", padding: "0 4px 6px" }}>PROYECTO</div>
+                        <button onClick={() => setShowBusinessMenu(v => !v)} style={{ width: "100%", display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", background: "rgba(110,56,247,0.08)", border: "1px solid rgba(110,56,247,0.25)", borderRadius: 14, color: "#fff", cursor: "pointer", textAlign: "left" }}>
+                            <div style={{ width: 34, height: 34, borderRadius: 10, flex: "none", background: activeKit?.logo ? "#fff" : (activeKit?.colors.primary || "#6E38F7"), display: "grid", placeItems: "center", overflow: "hidden", fontWeight: 900, fontSize: 15 }}>
+                                {activeKit?.logo ? <img src={activeKit.logo} alt="" style={{ width: "90%", height: "90%", objectFit: "contain" }} /> : activeBusiness.name.slice(0, 1).toUpperCase()}
+                            </div>
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                                <div style={{ fontSize: 14, fontWeight: 800, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", fontFamily: activeKit ? `"${activeKit.headingFont}", sans-serif` : undefined }}>{activeBusiness.name}</div>
+                                <div style={{ fontSize: 10, color: activeKit ? "#3DD68C" : "#A6A8B6" }}>{activeKit ? "Kit de marca activo" : "Sin kit de marca"}</div>
+                            </div>
+                            <ChevronDown size={16} style={{ transform: showBusinessMenu ? "rotate(180deg)" : undefined, transition: "0.2s", color: "#A6A8B6" }} />
+                        </button>
+                        {showBusinessMenu && <div onClick={() => setShowBusinessMenu(false)} style={{ position: "fixed", inset: 0, zIndex: 40 }} />}
+                        {showBusinessMenu && (
+                            <div style={{ position: "absolute", bottom: "calc(100% + 6px)", left: 0, right: 0, background: "#101216", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 14, padding: 6, zIndex: 50, boxShadow: "0 18px 40px rgba(0,0,0,0.5)", maxHeight: 340, overflowY: "auto" }} className="custom-scrollbar">
+                                {businesses.map(b => {
+                                    const k = acceptedKit(b);
+                                    return (
+                                        <div key={b.id} onClick={() => switchBusiness(b.id)} style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 10px", borderRadius: 10, cursor: "pointer", background: b.id === activeBusinessId ? "rgba(110,56,247,0.12)" : "transparent" }}>
+                                            <div style={{ width: 26, height: 26, borderRadius: 8, flex: "none", background: k?.logo ? "#fff" : (k?.colors.primary || "#2A2D36"), display: "grid", placeItems: "center", overflow: "hidden", fontSize: 12, fontWeight: 900 }}>
+                                                {k?.logo ? <img src={k.logo} alt="" style={{ width: "90%", height: "90%", objectFit: "contain" }} /> : b.name.slice(0, 1).toUpperCase()}
+                                            </div>
+                                            <span style={{ flex: 1, fontSize: 13, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{b.name}</span>
+                                            {b.id === activeBusinessId && <CheckCircle2 size={14} color="#A084FF" />}
+                                            {businesses.length > 1 && <button title="Eliminar proyecto" onClick={(e) => { e.stopPropagation(); deleteBusiness(b.id); }} style={{ background: "none", border: "none", color: "#4B5563", cursor: "pointer", padding: 2 }}><Trash2 size={13} /></button>}
+                                        </div>
+                                    );
+                                })}
+                                <div onClick={() => { setShowBusinessMenu(false); setShowNewBusinessModal(true); }} style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px", borderRadius: 10, cursor: "pointer", color: "#A084FF", fontWeight: 800, fontSize: 13, borderTop: "1px solid rgba(255,255,255,0.06)", marginTop: 4 }}>
+                                    <Plus size={15} /> Nuevo proyecto
+                                </div>
+                                <div style={{ fontSize: 10, color: "#6B7280", padding: "4px 10px 6px" }}>
+                                    {cloudState === "ok" ? "☁️ Guardado en la nube" : cloudState === "syncing" ? "Sincronizando…" : cloudState === "no-session" ? "Solo en este navegador: cierra sesión y vuelve a entrar para guardar en la nube" : cloudState === "no-table" ? "Solo en este navegador (falta crear la tabla en Supabase)" : "Solo en este navegador"}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                )}
 
                 {user && (
                     <div style={{ padding: "16px", background: "rgba(255,255,255,0.02)", borderRadius: 16, marginBottom: 24, display: "flex", alignItems: "center", gap: 12, border: "1px solid rgba(255,255,255,0.05)" }}>
@@ -3507,6 +3689,33 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
 
             {/* Main Content */}
             <main style={{ marginLeft: 300, flex: 1, padding: "40px 20px", overflowX: 'hidden' }}>
+
+                {activeTab === 'brand_kit' && activeBusiness && (
+                    <BrandKitPanel
+                        business={activeBusiness}
+                        apiKey={apiKey}
+                        onSave={saveBrandKit}
+                        notify={(msg, type) => setToast({ msg, type })}
+                        onOpenSettings={() => { setTempApiKey(apiKey); setShowApiModal(true); }}
+                    />
+                )}
+
+                {showNewBusinessModal && (
+                    <div onClick={() => setShowNewBusinessModal(false)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.7)", backdropFilter: "blur(6px)", zIndex: 1000, display: "grid", placeItems: "center", padding: 20 }}>
+                        <div onClick={e => e.stopPropagation()} style={{ width: "100%", maxWidth: 460, background: "#101216", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 24, padding: 32 }}>
+                            <h2 style={{ fontSize: 22, fontWeight: 900, margin: "0 0 6px" }}>Nuevo proyecto</h2>
+                            <p style={{ color: "#A6A8B6", fontSize: 13, margin: "0 0 22px" }}>Cada proyecto es un negocio, con sus productos, creativos y su propio kit de marca.</p>
+                            <label style={{ fontSize: 11, fontWeight: 700, color: "#A6A8B6", letterSpacing: "0.06em" }}>NOMBRE DEL NEGOCIO</label>
+                            <input autoFocus value={newBusinessName} onChange={e => setNewBusinessName(e.target.value)} onKeyDown={e => { if (e.key === "Enter") createBusiness(); }} placeholder="Ej: Plant Power" style={{ width: "100%", margin: "8px 0 16px", background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 12, padding: "12px 14px", color: "#fff", fontSize: 14 }} />
+                            <label style={{ fontSize: 11, fontWeight: 700, color: "#A6A8B6", letterSpacing: "0.06em" }}>¿QUÉ VENDE? (OPCIONAL)</label>
+                            <textarea value={newBusinessDesc} onChange={e => setNewBusinessDesc(e.target.value)} rows={3} placeholder="Ej: proteína vegetal para deportistas" style={{ width: "100%", margin: "8px 0 22px", background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 12, padding: "12px 14px", color: "#fff", fontSize: 14, resize: "vertical", fontFamily: "inherit" }} />
+                            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
+                                <button onClick={() => setShowNewBusinessModal(false)} style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "#fff", padding: "12px 20px", borderRadius: 12, fontWeight: 700, cursor: "pointer" }}>Cancelar</button>
+                                <button onClick={createBusiness} disabled={!newBusinessName.trim()} style={{ background: "#6E38F7", border: "none", color: "#fff", padding: "12px 20px", borderRadius: 12, fontWeight: 800, cursor: "pointer", opacity: newBusinessName.trim() ? 1 : 0.5 }}>Crear proyecto</button>
+                            </div>
+                        </div>
+                    </div>
+                )}
 
                 {/* ===== HOME TAB ===== */}
                 {activeTab === 'home' && (
@@ -3690,21 +3899,21 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                         </div>
                         {!activeProjectId ? (
                             <>
-                                <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 40 }}>Mis Proyectos</h1>
+                                <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 40 }}>Mis productos <span style={{ color: "#A6A8B6", fontWeight: 600, fontSize: 18 }}>· {activeBusiness?.name}</span></h1>
                                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 24 }}>
                                     <div onClick={() => setShowProjectModal(true)} className="project-card" style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, border: "2px dashed rgba(110, 56, 247,0.3)" }}>
-                                        <Plus size={24} /> <span style={{ fontWeight: 800 }}>Nuevo Proyecto</span>
+                                        <Plus size={24} /> <span style={{ fontWeight: 800 }}>Nuevo producto</span>
                                     </div>
-                                    {projects.filter(p => !p.type || p.type === 'ecommerce').map(project => (
+                                    {bizProjects.filter(p => !p.type || p.type === 'ecommerce').map(project => (
                                         <div key={project.id} onClick={() => setActiveProjectId(project.id)} className="project-card">
                                             <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 20 }}>
                                                 <div style={{ display: "flex", gap: 4 }}>
-                                                    <div style={{ width: 32, height: 32, background: project.primaryColor || "#8B5CF6", borderRadius: 8 }} />
-                                                    <div style={{ width: 16, height: 32, background: project.secondaryColor || "#FFFFFF", borderRadius: 4 }} />
+                                                    <div style={{ width: 32, height: 32, background: activeKit?.colors.primary || project.primaryColor || "#8B5CF6", borderRadius: 8 }} />
+                                                    <div style={{ width: 16, height: 32, background: activeKit?.colors.secondary || project.secondaryColor || "#FFFFFF", borderRadius: 4 }} />
                                                 </div>
                                                 <button onClick={(e) => deleteProject(project.id, e)} style={{ background: "none", border: "none", color: "#6B6E7B", cursor: "pointer" }}><Trash2 size={16} /></button>
                                             </div>
-                                            <h3 style={{ fontSize: 18, fontWeight: 800, fontFamily: project.font }}>{project.name}</h3>
+                                            <h3 style={{ fontSize: 18, fontWeight: 800, fontFamily: activeKit ? `"${activeKit.headingFont}"` : project.font }}>{project.name}</h3>
                                             <p style={{ fontSize: 12, color: "#A6A8B6", marginTop: 4 }}>{(project.results || []).filter(r => !r.isLanding).length} creativos</p>
                                         </div>
                                     ))}
@@ -3718,7 +3927,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                         <button onClick={() => updateActiveProject({ results: [], productPreview: "" })} style={{ background: "rgba(239, 68, 68, 0.1)", border: "1px solid rgba(239, 68, 68, 0.2)", color: "#FF6B70", padding: "6px 16px", borderRadius: 100, fontSize: 11, fontWeight: 800, cursor: "pointer" }}>Empezar de nuevo</button>
                                     </div>
                                     <div style={{ textAlign: "right" }}>
-                                        <div style={{ fontSize: 10, fontWeight: 700, opacity: 0.5 }}>PROYECTO ACTIVO</div>
+                                        <div style={{ fontSize: 10, fontWeight: 700, opacity: 0.5 }}>PRODUCTO ACTIVO</div>
                                         <div style={{ fontWeight: 900, fontSize: 24, fontFamily: activeProject?.font, color: activeProject?.primaryColor }}>{activeProject?.name}</div>
                                     </div>
                                 </div>
@@ -3781,7 +3990,12 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                     {!activeProject?.logoPreview && (
                                                         <input type="file" onChange={handleLogoChange} style={{ position: "absolute", inset: 0, opacity: 0, cursor: "pointer", zIndex: 10 }} />
                                                     )}
-                                                    {activeProject?.logoPreview ? (
+                                                    {activeKit && activeProject?.logoPreview ? (
+                                                        <>
+                                                            <img src={activeProject.logoPreview} style={{ width: "100%", height: "100%", objectFit: "contain", padding: 8 }} />
+                                                            <span onClick={() => setActiveTab('brand_kit')} style={{ position: "absolute", left: 8, bottom: 6, fontSize: 9, fontWeight: 800, color: "#3DD68C", cursor: "pointer" }}>LOGO DEL KIT DE MARCA</span>
+                                                        </>
+                                                    ) : activeProject?.logoPreview ? (
                                                         <>
                                                             <img src={activeProject?.logoPreview} style={{ width: "100%", height: "100%", objectFit: "contain", padding: 8 }} />
                                                             <button
@@ -4054,21 +4268,21 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                     <div style={{ width: "100%" }}>
                         {!activeProjectId ? (
                             <>
-                                <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 40 }}>Mis Proyectos (UGC)</h1>
+                                <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 40 }}>Mis productos (UGC) <span style={{ color: "#A6A8B6", fontWeight: 600, fontSize: 18 }}>· {activeBusiness?.name}</span></h1>
                                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 24 }}>
                                     <div onClick={() => setShowProjectModal(true)} className="project-card" style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, border: "2px dashed rgba(110, 56, 247,0.3)" }}>
-                                        <Plus size={24} /> <span style={{ fontWeight: 800 }}>Nuevo Proyecto</span>
+                                        <Plus size={24} /> <span style={{ fontWeight: 800 }}>Nuevo producto</span>
                                     </div>
-                                    {projects.filter(p => !p.type || p.type === 'ecommerce').map(project => (
+                                    {bizProjects.filter(p => !p.type || p.type === 'ecommerce').map(project => (
                                         <div key={project.id} onClick={() => setActiveProjectId(project.id)} className="project-card">
                                             <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 20 }}>
                                                 <div style={{ display: "flex", gap: 4 }}>
-                                                    <div style={{ width: 32, height: 32, background: project.primaryColor || "#8B5CF6", borderRadius: 8 }} />
-                                                    <div style={{ width: 16, height: 32, background: project.secondaryColor || "#FFFFFF", borderRadius: 4 }} />
+                                                    <div style={{ width: 32, height: 32, background: activeKit?.colors.primary || project.primaryColor || "#8B5CF6", borderRadius: 8 }} />
+                                                    <div style={{ width: 16, height: 32, background: activeKit?.colors.secondary || project.secondaryColor || "#FFFFFF", borderRadius: 4 }} />
                                                 </div>
                                                 <button onClick={(e) => deleteProject(project.id, e)} style={{ background: "none", border: "none", color: "#6B6E7B", cursor: "pointer" }}><Trash2 size={16} /></button>
                                             </div>
-                                            <h3 style={{ fontSize: 18, fontWeight: 800, fontFamily: project.font }}>{project.name}</h3>
+                                            <h3 style={{ fontSize: 18, fontWeight: 800, fontFamily: activeKit ? `"${activeKit.headingFont}"` : project.font }}>{project.name}</h3>
                                             <p style={{ fontSize: 12, color: "#A6A8B6", marginTop: 4 }}>{(project.results || []).filter(r => !r.isLanding).length} creativos</p>
                                         </div>
                                     ))}
@@ -4082,7 +4296,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                         <button onClick={() => { setUgcProductImage(null); setUgcResults([]); }} style={{ background: "rgba(239, 68, 68, 0.1)", border: "1px solid rgba(239, 68, 68, 0.2)", color: "#FF6B70", padding: "6px 16px", borderRadius: 100, fontSize: 11, fontWeight: 800, cursor: "pointer" }}>Empezar de nuevo</button>
                                     </div>
                                     <div style={{ textAlign: "right" }}>
-                                        <div style={{ fontSize: 10, fontWeight: 700, opacity: 0.5 }}>PROYECTO ACTIVO UGC</div>
+                                        <div style={{ fontSize: 10, fontWeight: 700, opacity: 0.5 }}>PRODUCTO ACTIVO UGC</div>
                                         <div style={{ fontWeight: 900, fontSize: 24, fontFamily: activeProject?.font, color: activeProject?.primaryColor }}>{activeProject?.name}</div>
                                     </div>
                                 </div>
@@ -4468,21 +4682,21 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                     <div style={{ width: "100%" }}>
                         {!activeProjectId ? (
                             <>
-                                <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 40 }}>Mis Proyectos (Reseñas)</h1>
+                                <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 40 }}>Mis productos (Reseñas) <span style={{ color: "#A6A8B6", fontWeight: 600, fontSize: 18 }}>· {activeBusiness?.name}</span></h1>
                                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 24 }}>
                                     <div onClick={() => setShowProjectModal(true)} className="project-card" style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, border: "2px dashed rgba(245,158,11,0.3)" }}>
-                                        <Plus size={24} /> <span style={{ fontWeight: 800 }}>Nuevo Proyecto</span>
+                                        <Plus size={24} /> <span style={{ fontWeight: 800 }}>Nuevo producto</span>
                                     </div>
-                                    {projects.filter(p => !p.type || p.type === 'ecommerce').map(project => (
+                                    {bizProjects.filter(p => !p.type || p.type === 'ecommerce').map(project => (
                                         <div key={project.id} onClick={() => setActiveProjectId(project.id)} className="project-card">
                                             <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 20 }}>
                                                 <div style={{ display: "flex", gap: 4 }}>
-                                                    <div style={{ width: 32, height: 32, background: project.primaryColor || "#8B5CF6", borderRadius: 8 }} />
-                                                    <div style={{ width: 16, height: 32, background: project.secondaryColor || "#FFFFFF", borderRadius: 4 }} />
+                                                    <div style={{ width: 32, height: 32, background: activeKit?.colors.primary || project.primaryColor || "#8B5CF6", borderRadius: 8 }} />
+                                                    <div style={{ width: 16, height: 32, background: activeKit?.colors.secondary || project.secondaryColor || "#FFFFFF", borderRadius: 4 }} />
                                                 </div>
                                                 <button onClick={(e) => deleteProject(project.id, e)} style={{ background: "none", border: "none", color: "#6B6E7B", cursor: "pointer" }}><Trash2 size={16} /></button>
                                             </div>
-                                            <h3 style={{ fontSize: 18, fontWeight: 800, fontFamily: project.font }}>{project.name}</h3>
+                                            <h3 style={{ fontSize: 18, fontWeight: 800, fontFamily: activeKit ? `"${activeKit.headingFont}"` : project.font }}>{project.name}</h3>
                                             <p style={{ fontSize: 12, color: "#A6A8B6", marginTop: 4 }}>{(project.results || []).filter(r => !r.isLanding).length} creativos</p>
                                         </div>
                                     ))}
@@ -4496,7 +4710,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                         <button onClick={() => { setReviewPhotoProductImage(null); setReviewPhotoResults([]); }} style={{ background: "rgba(239, 68, 68, 0.1)", border: "1px solid rgba(239, 68, 68, 0.2)", color: "#FF6B70", padding: "6px 16px", borderRadius: 100, fontSize: 11, fontWeight: 800, cursor: "pointer" }}>Empezar de nuevo</button>
                                     </div>
                                     <div style={{ textAlign: "right" }}>
-                                        <div style={{ fontSize: 10, fontWeight: 700, opacity: 0.5 }}>PROYECTO ACTIVO</div>
+                                        <div style={{ fontSize: 10, fontWeight: 700, opacity: 0.5 }}>PRODUCTO ACTIVO</div>
                                         <div style={{ fontWeight: 900, fontSize: 24, fontFamily: activeProject?.font, color: activeProject?.primaryColor }}>{activeProject?.name}</div>
                                     </div>
                                 </div>
@@ -5147,10 +5361,10 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                         <div style={{ width: "100%" }}>
                             <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 40 }}>Mi Biblioteca</h1>
 
-                            {library.length > 0 && (
+                            {bizLibrary.length > 0 && (
                                 <div style={{ display: "flex", gap: 8, marginBottom: 32, overflowX: "auto", paddingBottom: 8 }}>
                                     <div className={`community-cat ${libProjectFilter === 'all' ? 'active' : ''}`} onClick={() => setLibProjectFilter('all')}>Todos</div>
-                                    {Array.from(new Set(library.map(ad => ad.projectName))).map(pName => (
+                                    {Array.from(new Set(bizLibrary.map(ad => ad.projectName))).map(pName => (
                                         <div key={pName} className={`community-cat ${libProjectFilter === pName ? 'active' : ''}`} onClick={() => setLibProjectFilter(pName)}>
                                             {pName}
                                         </div>
@@ -5159,7 +5373,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                             )}
 
                             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: 24 }}>
-                                {library.filter(ad => libProjectFilter === 'all' || ad.projectName === libProjectFilter).map(ad => (
+                                {bizLibrary.filter(ad => libProjectFilter === 'all' || ad.projectName === libProjectFilter).map(ad => (
                                     <div key={ad.id} className="glass-card" style={{ padding: 12, position: "relative" }}>
                                         <div style={{ position: "absolute", top: 20, right: 20, display: "flex", gap: 8, zIndex: 10 }}>
                                             <button onClick={() => removeFromLibrary(ad.id)} style={{ background: "rgba(239, 68, 68, 0.2)", border: "none", color: "#FF6B70", width: 32, height: 32, borderRadius: 10, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}><Trash2 size={14} /></button>
@@ -5270,6 +5484,22 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                 <Download /> DESCARGAR ESTE LOGO
                                             </button>
                                         )}
+                                        {!isGeneratingLogo && finalLogo && activeBusiness && (
+                                            <button
+                                                onClick={async () => {
+                                                    try {
+                                                        const logo = await toPngDataUrl(finalLogo);
+                                                        const base = activeBusiness.brandKit || emptyKit();
+                                                        saveBrandKit({ ...base, logo, updatedAt: Date.now() });
+                                                        setToast({ msg: base.status === "accepted" ? `Logo actualizado en el kit de ${activeBusiness.name}` : `Logo guardado en el kit de ${activeBusiness.name}. Revisa y acepta el kit.`, type: 'success' });
+                                                        if (base.status !== "accepted") setActiveTab('brand_kit');
+                                                    } catch (e: any) { setToast({ msg: e.message, type: 'error' }); }
+                                                }}
+                                                style={{ width: "100%", marginTop: 12, background: "rgba(110,56,247,0.12)", border: "1px solid rgba(110,56,247,0.35)", color: "#fff", height: 52, borderRadius: 16, fontSize: 15, fontWeight: 800, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}
+                                            >
+                                                <Palette size={18} /> USAR EN EL KIT DE MARCA DE {activeBusiness.name.toUpperCase()}
+                                            </button>
+                                        )}
                                     </div>
 
                                     <div className="glass-card" style={{ padding: 40, minHeight: 400 }}>
@@ -5336,18 +5566,18 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                             </div>
                             {!activeProjectId ? (
                                 <>
-                                    <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 40 }}>Mis Proyectos (Landing)</h1>
+                                    <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 40 }}>Mis productos (Landing) <span style={{ color: "#A6A8B6", fontWeight: 600, fontSize: 18 }}>· {activeBusiness?.name}</span></h1>
                                     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 24 }}>
                                         <div onClick={() => setShowProjectModal(true)} className="project-card" style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, border: "2px dashed rgba(110, 56, 247,0.3)" }}>
-                                            <Plus size={24} /> <span style={{ fontWeight: 800 }}>Nuevo Proyecto</span>
+                                            <Plus size={24} /> <span style={{ fontWeight: 800 }}>Nuevo producto</span>
                                         </div>
-                                        {projects.map(project => (
+                                        {bizProjects.map(project => (
                                             <div key={project.id} onClick={() => setActiveProjectId(project.id)} className="project-card" style={{ cursor: "pointer" }}>
                                                 <div style={{ display: "flex", gap: 4, marginBottom: 20 }}>
-                                                    <div style={{ width: 32, height: 32, background: project.primaryColor || "#8B5CF6", borderRadius: 8 }} />
-                                                    <div style={{ width: 16, height: 32, background: project.secondaryColor || "#FFFFFF", borderRadius: 4 }} />
+                                                    <div style={{ width: 32, height: 32, background: activeKit?.colors.primary || project.primaryColor || "#8B5CF6", borderRadius: 8 }} />
+                                                    <div style={{ width: 16, height: 32, background: activeKit?.colors.secondary || project.secondaryColor || "#FFFFFF", borderRadius: 4 }} />
                                                 </div>
-                                                <h3 style={{ fontSize: 18, fontWeight: 800, fontFamily: project.font }}>{project.name}</h3>
+                                                <h3 style={{ fontSize: 18, fontWeight: 800, fontFamily: activeKit ? `"${activeKit.headingFont}"` : project.font }}>{project.name}</h3>
                                                 <p style={{ fontSize: 12, color: "#A6A8B6", marginTop: 4 }}>Seleccionar este proyecto</p>
                                             </div>
                                         ))}
@@ -5361,7 +5591,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                             <h1 style={{ fontSize: 24, fontWeight: 900 }}>Generador de Landing Page</h1>
                                         </div>
                                         <div style={{ textAlign: "right" }}>
-                                            <div style={{ fontSize: 10, fontWeight: 700, opacity: 0.5 }}>PROYECTO ACTIVO</div>
+                                            <div style={{ fontSize: 10, fontWeight: 700, opacity: 0.5 }}>PRODUCTO ACTIVO</div>
                                             <div style={{ fontWeight: 900, fontSize: 24, fontFamily: activeProject?.font, color: activeProject?.primaryColor }}>{activeProject?.name}</div>
                                         </div>
                                     </div>
@@ -6559,11 +6789,19 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                 {showProjectModal && (
                     <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.8)", backdropFilter: "blur(20px)", zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center" }}>
                         <div className="glass-card" style={{ maxWidth: 600, width: "100%", padding: 40, maxHeight: "90vh", overflowY: "auto" }}>
-                            <h2 style={{ fontSize: 24, fontWeight: 900, marginBottom: 32, textAlign: "center" }}>Configurar Marca</h2>
+                            <h2 style={{ fontSize: 24, fontWeight: 900, marginBottom: 8, textAlign: "center" }}>Nuevo producto</h2>
+                            <p style={{ textAlign: "center", color: "#A6A8B6", fontSize: 13, margin: "0 0 28px" }}>Se guarda dentro del proyecto <b style={{ color: "#fff" }}>{activeBusiness?.name}</b>.</p>
+                            {activeKit && (
+                                <div style={{ display: "flex", alignItems: "center", gap: 12, padding: 14, borderRadius: 14, background: "rgba(61,214,140,0.08)", border: "1px solid rgba(61,214,140,0.25)", marginBottom: 24 }}>
+                                    {activeKit.logo && <img src={activeKit.logo} alt="" style={{ width: 36, height: 36, objectFit: "contain", background: "#fff", borderRadius: 8 }} />}
+                                    <div style={{ flex: 1, fontSize: 13, color: "#D1D5DB" }}>Este producto usará el <b>kit de marca</b> del proyecto: logo, colores y tipografía {activeKit.headingFont}.</div>
+                                    <div style={{ display: "flex", gap: 4 }}>{[activeKit.colors.primary, activeKit.colors.secondary, activeKit.colors.accent].map((c, i) => <span key={i} style={{ width: 16, height: 16, borderRadius: 4, background: c }} />)}</div>
+                                </div>
+                            )}
                             <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
                                 <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                                    <label style={{ fontSize: 11, fontWeight: 900, color: "#6B6E7B", textTransform: "uppercase" }}>Datos de la Marca y Producto</label>
-                                    <input className="input-field" placeholder="Nombre del proyecto / marca..." value={projectNameInput} onChange={(e) => setProjectNameInput(e.target.value)} />
+                                    <label style={{ fontSize: 11, fontWeight: 900, color: "#6B6E7B", textTransform: "uppercase" }}>Datos del Producto</label>
+                                    <input className="input-field" placeholder="Nombre del producto o campaña..." value={projectNameInput} onChange={(e) => setProjectNameInput(e.target.value)} />
                                     <input className="input-field" placeholder="¿Qué producto es? (Ej: Abrigo de Invierno)" value={productNameInput} onChange={(e) => setProductNameInput(e.target.value)} />
                                     <input className="input-field" placeholder="Avatar / Público Ideal (Ej: Dueños de perros, Amantes de la moda...)" value={targetAudienceInput} onChange={(e) => setTargetAudienceInput(e.target.value)} />
                                 </div>
@@ -6586,7 +6824,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                             )}
                                         </div>
                                     </div>
-                                    <div>
+                                    {!activeKit && <div>
                                         <label style={{ display: "block", fontSize: 10, fontWeight: 900, color: "#6B6E7B", marginBottom: 8, textTransform: "uppercase" }}>Logo</label>
                                         <div style={{ height: 100, border: "2px dashed rgba(255,255,255,0.05)", borderRadius: 12, position: "relative", overflow: "hidden", background: "rgba(255,255,255,0.02)" }}>
                                             <input type="file" accept="image/*" onChange={(e) => {
@@ -6603,8 +6841,9 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                 <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", opacity: 0.2 }}><Plus size={20} /></div>
                                             )}
                                         </div>
-                                    </div>
+                                    </div>}
                                 </div>
+                                {!activeKit && <>
                                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
                                     <ColorPicker label="Primario" color={selectedPrimary} onChange={setSelectedPrimary} />
                                     <ColorPicker label="Secundario" color={selectedSecondary} onChange={setSelectedSecondary} />
@@ -6615,9 +6854,10 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                         {GOOGLE_FONTS.map(f => <option key={f} value={f} style={{ fontFamily: f }}>{f}</option>)}
                                     </select>
                                 </div>
+                                </>}
                                 <div style={{ display: "flex", gap: 16, marginTop: 12 }}>
                                     <button onClick={() => setShowProjectModal(false)} style={{ flex: 1, padding: 16, borderRadius: 16, background: "rgba(255,255,255,0.05)", border: "none", color: "#8B8E9C", fontWeight: 900, cursor: "pointer" }}>CANCELAR</button>
-                                    <button onClick={createProject} className="btn-primary" style={{ flex: 2, justifyContent: "center", background: selectedPrimary }}>CREAR PROYECTO</button>
+                                    <button onClick={createProject} className="btn-primary" style={{ flex: 2, justifyContent: "center", background: activeKit?.colors.primary || selectedPrimary }}>CREAR PRODUCTO</button>
                                 </div>
                             </div>
                         </div>

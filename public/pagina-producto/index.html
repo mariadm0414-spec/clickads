@@ -442,6 +442,20 @@ const key=()=>cfg.prov==='apimart'?cfg.akey:cfg.gkey;
 function ckKey(){try{const ks=Object.keys(localStorage).filter(k=>k.startsWith('clickads_apimart_key_')&&k!=='clickads_apimart_key_global');for(const k of ks){const v=localStorage.getItem(k);if(v)return v}return localStorage.getItem('clickads_apimart_key_global')||''}catch{return ''}}
 cfg.prov='apimart';cfg.akey=ckKey();Object.assign(cfg,{tm:PV.apimart.tm,im:PV.apimart.im,par:3,res:'1K'});
 window.addEventListener('message',e=>{if(e.origin!==location.origin)return;const d=e.data||{};if(d.type==='clickads-apimart-key'&&typeof d.key==='string'&&d.key)cfg.akey=d.key});
+/* Kit de marca del proyecto activo en ClickAds: colores y tipografías de la página */
+let BRAND={};
+const gfHref=f=>'https://fonts.googleapis.com/css2?family='+encodeURIComponent(f).replace(/%20/g,'+')+':wght@400;500;600;700;800;900&display=swap';
+window.addEventListener('message',e=>{if(e.origin!==location.origin)return;const d=e.data||{};if(d.type!=='clickads-brand')return;
+  if(d.clear){BRAND={};return}
+  const hex=v=>/^#[0-9a-f]{6}$/i.test(v||'')?v:null,font=v=>String(v||'').replace(/[^\w\s-]/g,'').trim().slice(0,40);
+  BRAND={name:String(d.name||''),heading:font(d.headingFont),body:font(d.bodyFont)};
+  const p=hex(d.primary),a=hex(d.accent);
+  if(p){$('#l-color').value=p;$('#l-color3').value=p}
+  if(a)$('#l-color2').value=a;
+  [BRAND.heading,BRAND.body].filter(Boolean).forEach(f=>{const id='gf-'+f.replace(/\s+/g,'-');if(!document.getElementById(id)){const l=document.createElement('link');l.id=id;l.rel='stylesheet';l.href=gfHref(f);document.head.appendChild(l)}});
+});
+function brandFonts(){return [BRAND.heading,BRAND.body].filter(Boolean).map(f=>`<link href="${gfHref(f)}" rel="stylesheet">`).join('')}
+function brandCss(){let c='';if(BRAND.body)c+=`.vl{font-family:"${BRAND.body}",system-ui,-apple-system,sans-serif}`;if(BRAND.heading)c+=`.vl h1,.vl h2,.vl h3{font-family:"${BRAND.heading}",system-ui,sans-serif}`;return c}
 function goSettings(){try{parent.postMessage({type:'clickads-open-settings'},location.origin)}catch{}}
 /* APIMart directo desde el navegador; si el navegador lo bloquea (CORS/red), por el proxy /api/apimart de ClickAds */
 let amProxy=false;
@@ -825,10 +839,11 @@ ${mode==='wa'&&(liq||waNum(o))?`<a class="wab" href="${liq?'https://wa.me/{{ sec
    for(const k of ['lhero',...LAYOUT_KEYS]){const m=grab(k);if(m)blocks[k]=m[0]}
    bd=bd.replace('\u0001',()=>LY.order.map(k=>blocks[k]||'').join('\n')).replace(/<!--\/?P-->/g,'')}
   const hide=o.hide||[];const body2=bd.replace(/<!--S:(\w+)-->([\s\S]*?)<!--\/S:\1-->/g,(m,k,c)=>hide.includes(k)?'':c);
-  return {css,body:body2,js};
+  return {css:css+brandCss(),body:body2,js};
 }
-const FONTS='<link href="https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,400&family=Libre+Baskerville:ital,wght@1,400;1,700&display=swap" rel="stylesheet">';
-function fullPage(prev){const o=prev?{...L.opts,_prev:true,_miss:new Set(L.busy?[]:missingImgs().map(x=>x.key))}:L.opts;const {css,body,js}=buildHTML(L.data,L.images,o,false);return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(L.data.seo?.title)}</title><meta name="description" content="${esc(L.data.seo?.description)}">${FONTS}<style>body{margin:0}html{scroll-behavior:smooth}${css}</style></head><body><div>${body}${js}</div></body></html>`}
+const FONTS0='<link href="https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,400&family=Libre+Baskerville:ital,wght@1,400;1,700&display=swap" rel="stylesheet">';
+const FONTS_GET=()=>FONTS0+brandFonts();
+function fullPage(prev){const o=prev?{...L.opts,_prev:true,_miss:new Set(L.busy?[]:missingImgs().map(x=>x.key))}:L.opts;const {css,body,js}=buildHTML(L.data,L.images,o,false);return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(L.data.seo?.title)}</title><meta name="description" content="${esc(L.data.seo?.description)}">${FONTS_GET()}<style>body{margin:0}html{scroll-behavior:smooth}${css}</style></head><body><div>${body}${js}</div></body></html>`}
 function liquid(){
   const {css,body,js}=buildHTML(L.data,[],L.opts,true);const nm='Página '+(L.opts.name||'producto').slice(0,12);
   const settings=[L.opts.cta==='wa'?{type:'text',id:'wa',label:'Número de WhatsApp (con indicativo)',default:waNum(L.opts)||''}:{type:'url',id:'cta_url',label:'Link del botón de compra'},
@@ -838,7 +853,7 @@ function liquid(){
     ...secSlots(L.data,'full').filter(x=>L.sec?.[x.k]).map(x=>({type:'image_picker',id:'s_'+x.k,label:'Foto: '+String(x.label).slice(0,40)})),
     ...[0,1,2,3].filter(i=>L.ba?.[i]).map(i=>({type:'image_picker',id:'ba_'+(i+1),label:'Antes y después '+(i+1)})),
     ...(L.rimg||[]).map((v,i)=>v?{type:'image_picker',id:'rv_'+(i+1),label:'Foto de cliente '+(i+1)}:null).filter(Boolean)];
-  return `{% comment %} Generado con ClickAds. Sube la foto del producto y en cada campo la imagen con el mismo número que descargaste. {% endcomment %}\n${FONTS}\n<style>\n${css}\n</style>\n<div>${body}${js}</div>\n{% schema %}\n${JSON.stringify({name:nm,settings,presets:[{name:nm}]},null,2)}\n{% endschema %}`;
+  return `{% comment %} Generado con ClickAds. Sube la foto del producto y en cada campo la imagen con el mismo número que descargaste. {% endcomment %}\n${FONTS_GET()}\n<style>\n${css}\n</style>\n<div>${body}${js}</div>\n{% schema %}\n${JSON.stringify({name:nm,settings,presets:[{name:nm}]},null,2)}\n{% endschema %}`;
 }
 function dl(name,url){const a=document.createElement('a');a.href=url;a.download=name;if(/^https?:/.test(url))a.target='_blank';document.body.appendChild(a);a.click();a.remove()}
 function dlText(name,text,type){const u=URL.createObjectURL(new Blob([text],{type}));dl(name,u);setTimeout(()=>URL.revokeObjectURL(u),4000)}
@@ -879,7 +894,7 @@ function demoOpts(id,dev){const I=DEMO_IMG;return {layout:id,color:'#3f7d5a',col
   ba:[],rimg:[],hide:[],pimg:I.prod,ing:[],ingOn:false,_demo:true,
   sec:{hero:I.problema,sig0:I.problema,sig1:I.bano,sig2:I.flatlay,sig3:I.feliz,sig4:I.aplicar,sig5:I.prod,pain:I.problema,tr0:I.bano,tr1:I.flatlay,tr2:I.prod,tr3:I.aplicar,tl:I.aplicar,bn:I.feliz,fin:I.feliz}}}
 function layoutDoc(id){const I=DEMO_IMG,o=demoOpts(id),prev=L.opts;let r;L.opts=o;try{r=buildHTML(DEMO_DATA,[I.flatlay,I.aplicar,I.problema,I.feliz],o,false)}finally{L.opts=prev}const {css,body,js}=r;
-  return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${FONTS}<style>body{margin:0}html{scroll-behavior:smooth}${css}</style></head><body><div>${body}${js}</div></body></html>`}
+  return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${FONTS_GET()}<style>body{margin:0}html{scroll-behavior:smooth}${css}</style></head><body><div>${body}${js}</div></body></html>`}
 function openLayouts(onPick,cur){cur=cur||L.layout||'clasica';let d=$('#lyd');if(!d){d=document.createElement('dialog');d.id='lyd';document.body.appendChild(d)}
   d.innerHTML=`<div class="lyh"><div><h2>Elige la estructura de tu página</h2><p class="note">Son 10 estructuras con un producto de ejemplo (ficticio). Desliza dentro de cada vista para recorrerla. Cuando elijas, la página se crea con <b>tu</b> producto en esa estructura. Puedes cambiarla después sin gastar créditos.</p></div><button class="btn sm" data-x type="button">Cerrar</button></div>
   <div class="lyg">${LAYOUTS.map((x,i)=>`<article class="lyc ${x.id===cur?'on':''}"><div class="lyv"><iframe title="Vista de la estructura ${esc(x.name)}" loading="lazy" data-ly="${x.id}"></iframe></div><div class="lyb"><span class="lyk ${x.kind==='Landing'?'k2':''}">${i+1} · ${x.kind}</span><h3>${esc(x.name)}</h3><p>${esc(x.best)}</p><ol class="lys">${x.order.map(k=>`<li>${esc(SECNAME[k]||k)}</li>`).join('')}</ol><div class="lya"><button class="btn sm" type="button" data-full="${x.id}">Ver completa</button><button class="btn sm pri" type="button" data-pick="${x.id}">${x.id===cur?'✓ Usar esta':'Usar esta'}</button></div></div></article>`).join('')}</div>`;
@@ -1259,7 +1274,7 @@ async function themeZip(buy,where){
   const nm='Página '+(L.opts.name||'producto').slice(0,12);
   add('sections/om-pagina.liquid',`{%- comment -%} Generado con ClickAds {%- endcomment -%}\n${buy==='cart'?'{%- liquid\n  assign vlp = section.settings.product\n  if product\n    assign vlp = product\n  endif\n-%}\n':''}<style>\n${css}\n</style>\n<div>${body}${js}</div>\n{% schema %}\n${JSON.stringify({name:nm,settings,presets:[{name:nm}]},null,2)}\n{% endschema %}`);
   add('sections/om-basica.liquid',THEME_BASIC);
-  add('layout/theme.liquid',`<!doctype html>\n<html lang="{{ request.locale.iso_code }}">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>{{ page_title }}{% unless page_title contains shop.name %} | {{ shop.name }}{% endunless %}</title>\n{%- if page_description -%}<meta name="description" content="{{ page_description | escape }}">{%- endif -%}\n<link rel="canonical" href="{{ canonical_url }}">\n${FONTS}\n<style>body{margin:0}html{scroll-behavior:smooth}</style>\n{{ content_for_header }}\n</head>\n<body>\n{{ content_for_layout }}\n</body>\n</html>\n`);
+  add('layout/theme.liquid',`<!doctype html>\n<html lang="{{ request.locale.iso_code }}">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>{{ page_title }}{% unless page_title contains shop.name %} | {{ shop.name }}{% endunless %}</title>\n{%- if page_description -%}<meta name="description" content="{{ page_description | escape }}">{%- endif -%}\n<link rel="canonical" href="{{ canonical_url }}">\n${FONTS_GET()}\n<style>body{margin:0}html{scroll-behavior:smooth}</style>\n{{ content_for_header }}\n</head>\n<body>\n{{ content_for_layout }}\n</body>\n</html>\n`);
   const tpl=t=>JSON.stringify({sections:{main:{type:t}},order:['main']},null,2);
   add('templates/index.json',tpl(where==='product'?'om-basica':'om-pagina'));add('templates/product.json',tpl('om-pagina'));
   ['collection','list-collections','cart','search','404','page','blog','article','password'].forEach(t=>add(`templates/${t}.json`,tpl('om-basica')));
