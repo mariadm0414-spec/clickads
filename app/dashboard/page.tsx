@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, Fragment } from "react";
 import { useRouter } from "next/navigation";
 import { Home, Play, Sparkles, UploadCloud, Download, Loader2, Key, Layers, ArrowLeft, Users, PlayCircle, LogOut, Plus, Folder, Trash2, ChevronRight, ChevronDown, MessageSquare, ThumbsUp, Send, Library, Save, CheckCircle2, Minus, Bookmark, Palette, Type, Search, Edit3, Heart, Share2, Award, User, HelpCircle, Layout, Globe, TrendingUp, DollarSign, UserCheck, ShieldCheck, Video, X, Settings, Smile, Stethoscope, BookOpen, Newspaper, Calendar, Image, Camera, Box, ShieldAlert, Zap, Brain, Activity, ShieldOff, Target } from "lucide-react";
+import { ANGULOS_2027, ANGULOS_2027_INTRO } from "./angulos2027";
 import JSZip from "jszip";
 import Link from "next/link";
 import { supabase } from "@/app/lib/supabase";
@@ -3939,6 +3940,7 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
                     <div className={`nav-item ${activeTab === 'research' ? 'active' : ''}`} onClick={() => setActiveTab('research')}><Search size={18} /> Investigación de Producto <span style={{ fontSize: 9, background: "#8B5CF6", color: "#fff", padding: "2px 6px", borderRadius: 4, marginLeft: 8, fontWeight: 900 }}>NUEVO</span></div>
                     <div className={`nav-item ${activeTab === 'objections' ? 'active' : ''}`} onClick={() => setActiveTab('objections')}><ShieldOff size={18} /> Destructor de Objeciones <span style={{ fontSize: 9, background: "#EF4444", color: "#fff", padding: "2px 6px", borderRadius: 4, marginLeft: 8, fontWeight: 900 }}>PRO</span></div>
                     <div className={`nav-item ${activeTab === 'angulos' ? 'active' : ''}`} onClick={() => { setActiveTab('angulos'); setActiveProjectId(null); }}><TrendingUp size={18} /> Buscar Ángulos <span style={{ fontSize: 9, background: "#10B981", color: "#fff", padding: "2px 6px", borderRadius: 4, marginLeft: 8, fontWeight: 900 }}>NUEVO</span></div>
+                    <div className={`nav-item ${activeTab === 'angulos_2027' ? 'active' : ''}`} onClick={() => { setActiveTab('angulos_2027'); setActiveProjectId(null); }}><Zap size={18} /> Ángulos nuevos 2027 <span style={{ fontSize: 9, background: "#F59E0B", color: "#fff", padding: "2px 6px", borderRadius: 4, marginLeft: 8, fontWeight: 900 }}>NUEVO</span></div>
                     <div className={`nav-item ${activeTab === 'comparador' ? 'active' : ''}`} onClick={() => { setActiveTab('comparador'); setActiveProjectId(null); }}><Target size={18} /> Comparar Productos <span style={{ fontSize: 9, background: "#10B981", color: "#fff", padding: "2px 6px", borderRadius: 4, marginLeft: 8, fontWeight: 900 }}>NUEVO</span></div>
                     <div className={`nav-item ${activeTab === 'paginas' ? 'active' : ''}`} onClick={() => { setActiveTab('paginas'); setActiveProjectId(null); }}><Globe size={18} /> Páginas de Producto <span style={{ fontSize: 9, background: "#EC4899", color: "#fff", padding: "2px 6px", borderRadius: 4, marginLeft: 8, fontWeight: 900 }}>NUEVO</span></div>
 
@@ -7184,6 +7186,46 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
                                 </div>
                             </div>
                         )}
+                    </div>
+                )}
+
+                {activeTab === 'angulos_2027' && (
+                    <div style={{ width: "100%" }} className="anim-in">
+                        <div style={{ marginBottom: 32 }}>
+                            <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 8, display: "flex", alignItems: "center", gap: 12 }}>
+                                <Zap size={28} color="#F59E0B" /> Ángulos nuevos 2027
+                            </h1>
+                            <p style={{ color: "#9CA3AF" }}>{ANGULOS_2027.length} formatos de anuncios que venden (y venderán en 2027) sin parecer anuncios.</p>
+                        </div>
+
+                        <div className="glass-card" style={{ padding: 32, marginBottom: 32, borderColor: "rgba(245, 158, 11, 0.2)" }}>
+                            <div style={{ fontSize: 20, fontWeight: 900, marginBottom: 12 }}>{ANGULOS_2027_INTRO.titulo}</div>
+                            <p style={{ color: "#9CA3AF", lineHeight: 1.6, marginBottom: 16 }}>{ANGULOS_2027_INTRO.texto}</p>
+                            <div style={{ borderLeft: "3px solid #F59E0B", paddingLeft: 16, color: "#F59E0B", fontWeight: 700, fontStyle: "italic" }}>{ANGULOS_2027_INTRO.cita}</div>
+                        </div>
+
+                        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))", gap: 20 }}>
+                            {ANGULOS_2027.map((a) => (
+                                <div key={a.numero} className="glass-card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 12 }}>
+                                    <div style={{ fontSize: 11, fontWeight: 900, color: "#F59E0B", textTransform: "uppercase", letterSpacing: 1 }}>Idea #{a.numero}</div>
+                                    <div style={{ fontSize: 18, fontWeight: 900 }}>{a.titulo}</div>
+                                    <p style={{ color: "#9CA3AF", fontSize: 14, lineHeight: 1.6, margin: 0 }}>{a.descripcion}</p>
+                                    {a.estructura && (
+                                        <div style={{ marginTop: "auto", paddingTop: 12, borderTop: "1px solid rgba(255,255,255,0.06)" }}>
+                                            <div style={{ fontSize: 10, fontWeight: 900, color: "#6B7280", textTransform: "uppercase", marginBottom: 8 }}>Estructura</div>
+                                            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
+                                                {a.estructura.map((paso, i) => (
+                                                    <Fragment key={i}>
+                                                        {i > 0 && <ChevronRight size={14} color="#6B7280" />}
+                                                        <span style={{ fontSize: 12, fontWeight: 700, background: "rgba(245, 158, 11, 0.08)", border: "1px solid rgba(245, 158, 11, 0.2)", color: "#FCD34D", padding: "4px 10px", borderRadius: 999 }}>{paso}</span>
+                                                    </Fragment>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            ))}
+                        </div>
                     </div>
                 )}
 
