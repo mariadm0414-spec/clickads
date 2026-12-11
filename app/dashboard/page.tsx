@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Home, Play, Sparkles, UploadCloud, Download, Loader2, Key, Layers, ArrowLeft, Users, PlayCircle, LogOut, Plus, Folder, Trash2, ChevronRight, ChevronDown, MessageSquare, ThumbsUp, Send, Library, Save, CheckCircle2, Minus, Bookmark, Palette, Type, Search, Edit3, Heart, Share2, Award, User, HelpCircle, Layout, Globe, TrendingUp, DollarSign, UserCheck, ShieldCheck, Video, X, Settings, Smile, Stethoscope, BookOpen, Newspaper, Calendar, Image, Camera, Box, ShieldAlert, Zap, Brain, Activity, ShieldOff, Target } from "lucide-react";
+import { ANGULOS_2027 } from "./angulos2027";
 import JSZip from "jszip";
 import Link from "next/link";
 import { supabase } from "@/app/lib/supabase";
@@ -103,6 +104,10 @@ export const AD_TYPES: AdType[] = [
 ];
 
 // --- Ganchos de copy (dolor, beneficio, urgencia, prueba social, curiosidad, escasez).
+// Ángulos nuevos 2027 (ver angulos2027.ts): se pueden elegir uno a uno en "Genera Creativos".
+// No entran en la generación por lotes, que sigue usando solo AD_TYPES.
+export const AD_TYPES_2027: AdType[] = ANGULOS_2027.map(a => ({ id: a.id, name: a.titulo, style: a.style, goal: a.goal }));
+
 // Se combinan con AD_TYPES para diversificar los creativos de un mismo lote: cada
 // creativo recibe una plantilla visual + un gancho distinto, no solo una copia
 // cosmética del mismo ángulo. ---
@@ -2225,7 +2230,7 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
         // count === 1: comportamiento idéntico al histórico (solo la plantilla elegida
         // manualmente, sin gancho forzado). count > 1: cada creativo del lote recibe su
         // propia combinación única de plantilla visual + gancho de copy.
-        const singleAdType = AD_TYPES.find(a => a.id === (angleId || "HERO")) || AD_TYPES.find(a => a.id === "HERO")!;
+        const singleAdType = [...AD_TYPES, ...AD_TYPES_2027].find(a => a.id === (angleId || "HERO")) || AD_TYPES.find(a => a.id === "HERO")!;
         const combos: CreativeCombo[] = count === 1
             ? [{ adType: singleAdType, hook: null }]
             : buildBatchCombos(count);
@@ -2233,6 +2238,25 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
         const base64Data = activeProject.productPreview?.split(",")[1] || "";
         const mimeType = activeProject.productPreview.includes("image/png") ? "image/png" : "image/jpeg";
         const imageUrl = "gemini-3.1-flash-image-preview"; // modelo servido por APIMart
+
+        // Formatos nuevos 2027: se envía la imagen de ejemplo del formato como referencia visual.
+        const formato2027 = count === 1 ? ANGULOS_2027.find(a => a.id === singleAdType.id) : undefined;
+        let formatRef: { mimeType: string; data: string } | null = null;
+        if (formato2027) {
+            try {
+                const blob = await (await fetch(formato2027.referencia)).blob();
+                const dataUrl: string = await new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = () => resolve(reader.result as string);
+                    reader.onerror = reject;
+                    reader.readAsDataURL(blob);
+                });
+                formatRef = { mimeType: blob.type || "image/jpeg", data: dataUrl.split(",")[1] || "" };
+            } catch { formatRef = null; /* si falla, se genera solo con el texto del formato */ }
+        }
+        const formatRefInstruction = formatRef
+            ? ` FORMAT REFERENCE IMAGE: The image provided right after the product${activeProject.logoPreview ? " and logo" : ""} is an EXAMPLE of the ad FORMAT "${formato2027?.titulo}". Replicate that same format (layout, composition, UI/screenshot style, type of photo and text placement) but with OUR product from the first image and new text about our product. NEVER copy the example's brand, logo, product, people or text.`
+            : "";
 
         let failedCount = 0;
         let lastErrorMessage: string | null = null;
@@ -2245,11 +2269,14 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
                     const priceOverlay = activeProject.adPrice ? ` RENDER PRICE TEXT PROMINENTLY: "${activeProject.adPrice}".` : "";
                     const ctaOverlay = activeProject.adCta ? ` RENDER CTA BUTTON OR TEXT PROMINENTLY: "${activeProject.adCta}".` : "";
                     const hookInstruction = hook ? ` GANCHO/HOOK OBLIGATORIO DEL MENSAJE (debe notarse en el titular/copy): ${hook.instruction}` : "";
-                    const finalPrompt = `Create a high quality commercial ad image. Professional photography style: ${adType.style}. AD CREATIVE OBJECTIVE: ${adType.goal(goalCtx)}.${hookInstruction} ${brandingContext} ${customContext} ${priceOverlay} ${ctaOverlay} DIMENSIONS: ${selectedOutputSize || '1:1'}. Variation ${index + 1}`;
+                    const finalPrompt = `Create a high quality commercial ad image. Professional photography style: ${adType.style}. AD CREATIVE OBJECTIVE: ${adType.goal(goalCtx)}.${hookInstruction} ${brandingContext} ${customContext} ${priceOverlay} ${ctaOverlay} DIMENSIONS: ${selectedOutputSize || '1:1'}.${formatRefInstruction} Variation ${index + 1}`;
 
                     const reqParts: any[] = [{ inlineData: { mimeType, data: base64Data } }];
                     if (activeProject.logoPreview) {
                         reqParts.push({ inlineData: { mimeType: "image/png", data: activeProject.logoPreview.split(",")[1] || "" } });
+                    }
+                    if (formatRef) {
+                        reqParts.push({ inlineData: formatRef });
                     }
                     if (activeProject.referencePreview) {
                         const refMime = activeProject.referencePreview.includes("image/png") ? "image/png" : "image/jpeg";
@@ -4068,7 +4095,7 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
                                             </div>
 
                                             <div style={{ opacity: batchCount > 1 ? 0.4 : 1, pointerEvents: batchCount > 1 ? "none" : "auto", transition: "opacity 0.2s" }}>
-                                                <label style={{ display: "block", fontSize: 12, fontWeight: 800, color: activeProject?.primaryColor, marginBottom: 12 }}>ÁNGULO DE VENTA {batchCount > 1 ? "(se ignora en modo lote)" : ""}</label>
+                                                <label style={{ display: "block", fontSize: 12, fontWeight: 800, color: activeProject?.primaryColor, marginBottom: 12 }}>FORMATOS DE VENTA {batchCount > 1 ? "(se ignora en modo lote)" : ""}</label>
                                                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 12 }}>
                                                     {[
                                                         { id: "HERO", name: "Hero (Impactante)" },
@@ -4105,6 +4132,44 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
                                                         </button>
                                                     ))}
                                                 </div>
+                                                <label style={{ display: "block", fontSize: 12, fontWeight: 800, color: activeProject?.primaryColor, margin: "20px 0 12px" }}>NUEVOS FORMATOS 2027 <span style={{ fontSize: 9, background: "#F59E0B", color: "#fff", padding: "2px 6px", borderRadius: 4, marginLeft: 6, fontWeight: 900 }}>NUEVO</span></label>
+                                                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 12 }}>
+                                                    {ANGULOS_2027.map(ang => (
+                                                        <button
+                                                            key={ang.id}
+                                                            title={ang.descripcion}
+                                                            onClick={() => setSelectedAngle(ang.id)}
+                                                            style={{
+                                                                padding: "10px 4px",
+                                                                borderRadius: 12,
+                                                                fontSize: 10,
+                                                                fontWeight: 800,
+                                                                cursor: "pointer",
+                                                                border: selectedAngle === ang.id ? `2px solid ${getIconColor(activeProject?.primaryColor)}` : "1px solid rgba(255,255,255,0.1)",
+                                                                background: selectedAngle === ang.id ? `${getIconColor(activeProject?.primaryColor)}20` : "transparent",
+                                                                color: selectedAngle === ang.id ? getIconColor(activeProject?.primaryColor) : "#9CA3AF"
+                                                            }}
+                                                        >
+                                                            {ang.titulo}
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                                {(() => {
+                                                    const sel = ANGULOS_2027.find(a => a.id === selectedAngle);
+                                                    if (!sel) return null;
+                                                    return (
+                                                        <div style={{ padding: 14, borderRadius: 12, border: "1px solid rgba(245, 158, 11, 0.2)", background: "rgba(245, 158, 11, 0.05)", marginBottom: 12, display: "flex", gap: 12, alignItems: "flex-start" }}>
+                                                            <img src={sel.referencia} alt={`Ejemplo de ${sel.titulo}`} style={{ width: 72, borderRadius: 8, flexShrink: 0, border: "1px solid rgba(255,255,255,0.1)" }} />
+                                                            <div>
+                                                                <div style={{ fontSize: 12, color: "#D1D5DB", lineHeight: 1.5 }}>{sel.descripcion}</div>
+                                                                {sel.estructura && (
+                                                                    <div style={{ fontSize: 11, color: "#FCD34D", fontWeight: 700, marginTop: 8 }}>{sel.estructura.join(" → ")}</div>
+                                                                )}
+                                                                <div style={{ fontSize: 10, color: "#6B7280", marginTop: 8 }}>La IA usa este ejemplo como referencia del formato, con tu producto.</div>
+                                                            </div>
+                                                        </div>
+                                                    );
+                                                })()}
                                             </div>
                                             <button className="btn-primary" style={{ width: "100%", justifyContent: "center", background: activeProject?.primaryColor }} onClick={() => handleGenerate(selectedAngle, batchCount)} disabled={isLoading}>{isLoading ? <Loader2 className="animate-spin" /> : <><Sparkles /> Generar Creativos</>}</button>
                                             {isLoading && genProgress && (
