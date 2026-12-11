@@ -530,7 +530,6 @@ export default function Home() {
                         justifyContent: isMobile ? "flex-start" : "center",
                     }} className="no-scroll-bar">
                         {[
-                            "Videos UGC",
                             "Tu cara, tu marca",
                             "Multi-formato",
                             "Export a Meta",
@@ -607,37 +606,6 @@ export default function Home() {
             </section>
 
             
-{/* Videos UGC Section */}
-            <section style={{ padding: "100px 24px", background: "transparent", position: "relative", zIndex: 3 }}>
-                <div style={{ textAlign: "center", maxWidth: 1200, margin: "0 auto" }}>
-                    <h2 style={{ fontSize: "clamp(32px, 6vw, 56px)", fontWeight: 900, marginBottom: 16 }}>
-                        Cuando tu ángulo pida video, <span className="gradient-text">también lo tienes.</span>
-                    </h2>
-                    <p style={{ fontSize: 18, color: "#A6A8B6", marginBottom: 40, maxWidth: 800, margin: "0 auto 40px", lineHeight: 1.6 }}>
-                        La mayoría trabaja solo con imágenes. Si tu ángulo pide video, con <span style={{ color: "#fff", fontWeight: 700 }}>ClickAds</span> armas UGC con clips de personas reales + tu producto. No es un avatar hablando: son personas reales ensambladas a volumen para tus anuncios.
-                    </p>
-
-                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 24, justifyItems: "center" }}>
-                        {["u01.mp4", "u03.mp4", "u05.mp4", "u07.mp4", "u13.mp4", "u19.mp4"].map((videoFile, idx) => (
-                            <div 
-                                key={idx} 
-                                style={{ position: "relative", borderRadius: 24, overflow: "hidden", background: "#101216", border: "1px solid rgba(255,255,255,0.05)", width: "100%", maxWidth: 320, aspectRatio: "9/16" }}
-                            >
-                                <video
-                                    src={`/Videos/${videoFile}`}
-                                    autoPlay
-                                    loop
-                                    muted
-                                    playsInline
-                                    preload="auto"
-                                    style={{ width: "100%", height: "100%", objectFit: "cover", pointerEvents: "none" }}
-                                />
-                            </div>
-                        ))}
-                    </div>
-                </div>
-            </section>
-
 {/* Preguntas / Problemas Section */}
             <section style={{ padding: "80px 24px", background: "#101216", position: "relative", zIndex: 3, borderTop: "1px solid rgba(255,255,255,0.05)", borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
                 <div style={{ maxWidth: 800, margin: "0 auto", textAlign: "center" }}>
