@@ -12,8 +12,8 @@ import Link from "next/link";
 import { Sparkles, Zap, Shield, Clock, Brain, AlertCircle, ShoppingCart, MessageSquare, Plus, Database, Download, Wifi, Battery, ChevronLeft, ChevronRight, Video, ShieldAlert, Layout, Play, Pause } from "lucide-react";
 
 // ── Constants ─────────────────────────────────────────────────────────────
-const MONTHLY_CHECKOUT_URL = "https://pay.hotmart.com/T106966232V?off=3xpo3bon";
-const ANNUAL_CHECKOUT_URL = "https://pay.hotmart.com/T106966232V?off=3xpo3bon";
+const MONTHLY_CHECKOUT_URL = "https://whop.com/checkout/plan_ycgSfKGL5ZsIb";
+const ANNUAL_CHECKOUT_URL = "https://whop.com/checkout/plan_ycgSfKGL5ZsIb";
 const WHATSAPP_URL = "https://wa.link/pyi5n8";
 
 // ── Components ─────────────────────────────────────────────────────────────
@@ -1783,7 +1783,7 @@ export default function Home() {
                             },
                             {
                                 q: "¿Es un pago único?",
-                                a: "Sí, es un pago único de solo $37 USD para acceso de por vida a la herramienta. Sin cuotas mensuales ni cobros adicionales."
+                                a: "Sí, es un pago único de solo $27 USD para acceso de por vida a la herramienta. Sin cuotas mensuales ni cobros adicionales."
                             },
                             {
                                 q: "¿Ya probé Canva/ChatGPT... por qué esto sería distinto?",
