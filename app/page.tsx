@@ -499,6 +499,59 @@ export default function Home() {
                 </div>
             </section>
 
+            {/* No somos ChatGPT: un anuncio a la vez vs 100 de golpe */}
+            <section id="no-somos-chatgpt" style={{ padding: isMobile ? "8px 20px 72px" : "16px 24px 100px", position: "relative", zIndex: 3 }}>
+                <div style={{ maxWidth: 1000, margin: "0 auto", textAlign: "center" }}>
+                    <div style={{ color: "#A084FF", fontSize: 12, fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 16 }}>
+                        La diferencia
+                    </div>
+                    <h2 style={{ fontFamily: "var(--font-display)", fontSize: "clamp(32px, 5.5vw, 56px)", fontWeight: 800, lineHeight: 1.1, letterSpacing: "-0.02em", color: "#fff", margin: "0 auto 16px", maxWidth: 820 }}>
+                        No somos ChatGPT.
+                    </h2>
+                    <p style={{ fontSize: isMobile ? 17 : 20, color: "#A6A8B6", maxWidth: 680, margin: "0 auto 44px", lineHeight: 1.5 }}>
+                        ChatGPT te crea <strong style={{ color: "#fff", fontWeight: 600 }}>un anuncio a la vez</strong>. Nosotros te damos <strong style={{ color: "#A084FF", fontWeight: 700 }}>100 de golpe</strong>.
+                    </p>
+
+                    <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: isMobile ? 16 : 24, textAlign: "left" }}>
+                        {/* ChatGPT */}
+                        <div style={{ background: "#101216", border: "1px solid #2A2B35", borderRadius: 24, padding: isMobile ? 24 : 32, display: "flex", flexDirection: "column" }}>
+                            <div style={{ fontSize: 13, fontWeight: 600, color: "#8B8E9C", letterSpacing: "0.06em", textTransform: "uppercase", marginBottom: 8 }}>ChatGPT</div>
+                            <div style={{ fontFamily: "var(--font-display)", fontSize: isMobile ? 26 : 30, fontWeight: 800, color: "#fff", marginBottom: 20 }}>1 anuncio a la vez</div>
+                            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: isMobile ? 150 : 190, borderRadius: 16, background: "rgba(255,255,255,0.02)", border: "1px dashed #2A2B35", marginBottom: 20 }}>
+                                <div style={{ width: 56, height: 56, borderRadius: 10, background: "#2A2B35" }} />
+                            </div>
+                            <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 10, fontSize: 15, color: "#A6A8B6" }}>
+                                {["Escribes un prompt, esperas, corriges y repites", "Cada anuncio sale distinto a tu marca", "Pruebas 2 o 3 ideas y te cansas"].map(t => (
+                                    <li key={t} style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+                                        <span style={{ color: "#FF6B70", fontWeight: 700, lineHeight: 1.4 }}>✕</span><span style={{ lineHeight: 1.4 }}>{t}</span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+
+                        {/* ClickAds */}
+                        <div style={{ background: "#101216", border: "1px solid rgba(110, 56, 247, 0.6)", borderRadius: 24, padding: isMobile ? 24 : 32, display: "flex", flexDirection: "column", boxShadow: "0 20px 60px rgba(110, 56, 247, 0.18)" }}>
+                            <div style={{ fontSize: 13, fontWeight: 600, color: "#A084FF", letterSpacing: "0.06em", textTransform: "uppercase", marginBottom: 8 }}>ClickAds</div>
+                            <div style={{ fontFamily: "var(--font-display)", fontSize: isMobile ? 26 : 30, fontWeight: 800, color: "#fff", marginBottom: 20 }}>100 anuncios de golpe</div>
+                            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: isMobile ? 150 : 190, borderRadius: 16, background: "rgba(110, 56, 247, 0.06)", border: "1px solid rgba(110, 56, 247, 0.25)", marginBottom: 20 }}>
+                                <div aria-label="100 anuncios" style={{ display: "grid", gridTemplateColumns: "repeat(10, 1fr)", gap: isMobile ? 4 : 5, width: isMobile ? 130 : 165 }}>
+                                    {Array.from({ length: 100 }).map((_, i) => (
+                                        <span key={i} style={{ aspectRatio: "1", borderRadius: 3, background: i % 7 === 0 ? "#A084FF" : "#6E38F7" }} />
+                                    ))}
+                                </div>
+                            </div>
+                            <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 10, fontSize: 15, color: "#E5E7EB" }}>
+                                {["Cargas tu producto una vez y salen 100 anuncios", "Todos con tus colores, tu logo y tu tipografía", "Ángulos de venta distintos para encontrar el ganador"].map(t => (
+                                    <li key={t} style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+                                        <span style={{ color: "#3DD68C", fontWeight: 700, lineHeight: 1.4 }}>✓</span><span style={{ lineHeight: 1.4 }}>{t}</span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
             {/* Cifras y etiquetas */}
             <section style={{ padding: "0 24px 100px", background: "transparent", position: "relative", zIndex: 3 }}>
                 <div style={{ textAlign: "center" }}>
