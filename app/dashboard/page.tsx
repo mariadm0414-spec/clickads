@@ -1406,6 +1406,8 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
         return () => window.removeEventListener('resize', handleResize);
     }, []);
 
+    useEffect(() => { document.title = "ClickAds · El laboratorio creativo de LATAM"; }, []);
+
     // Auth Protection RESTORED - Selective access check
     useEffect(() => {
         const savedUser = localStorage.getItem("clickads_user");
@@ -3547,6 +3549,16 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                 .nav-item { display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-radius: 12px; cursor: pointer; transition: 0.2s; color: #8B8E9C; font-weight: 600; font-size: 14px; border: 1px solid transparent; }
                 .nav-badge { font-size: 10px; line-height: 14px; letter-spacing: 0.04em; font-weight: 600; background: rgba(110,56,247,0.18); color: #B9A3FF; padding: 2px 6px; border-radius: 6px; margin-left: 8px; }
                 .nav-item:hover { color: #D1D5DB; background: rgba(255,255,255,0.03); }
+                .nav-section { font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #5B5E6B; padding: 18px 20px 6px; }
+                .lab-hero { position: relative; overflow: hidden; border-radius: 28px; padding: 48px; background: radial-gradient(120% 140% at 100% 0%, rgba(128,82,246,0.28) 0%, rgba(68,34,198,0.10) 38%, rgba(16,18,22,0) 70%), #101216; border: 1px solid #2A2B35; }
+                .lab-eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 700; letter-spacing: 0.14em; color: #A084FF; background: rgba(110,56,247,0.12); border: 1px solid rgba(110,56,247,0.28); padding: 6px 12px; border-radius: 100px; }
+                .lab-rays { position: absolute; right: 48px; top: 44px; display: flex; flex-direction: column; gap: 10px; transform: rotate(-20deg); opacity: 0.9; }
+                .lab-rays span { display: block; height: 8px; border-radius: 8px; background: #6E38F7; }
+                .lab-btn-ghost { background: rgba(255,255,255,0.04); color: #fff; border: 1px solid #2A2B35; padding: 14px 24px; border-radius: 12px; font-weight: 600; font-size: 15px; cursor: pointer; transition: 0.2s; display: inline-flex; align-items: center; gap: 10px; }
+                .lab-btn-ghost:hover { border-color: rgba(110,56,247,0.5); color: #B9A3FF; }
+                .lab-step { display: flex; gap: 14px; align-items: flex-start; }
+                .lab-step-num { width: 32px; height: 32px; flex: none; border-radius: 10px; display: grid; place-items: center; font-weight: 800; font-size: 14px; color: #A084FF; background: rgba(110,56,247,0.12); border: 1px solid rgba(110,56,247,0.28); font-family: Outfit, sans-serif; }
+                .lab-station-title { font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #A6A8B6; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
                 .nav-item.active { background: rgba(110, 56, 247,0.14); border-color: rgba(110, 56, 247,0.28); color: #A084FF; }
                 .project-card { background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05); border-radius: 24px; padding: 24px; cursor: pointer; transition: 0.2s; }
                 .project-card:hover { border-color: #6E38F7; background: rgba(255,255,255,0.04); }
@@ -3594,12 +3606,16 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
 
             {/* Sidebar */}
             <aside style={{ width: 280, borderRight: "1px solid rgba(255,255,255,0.05)", padding: "40px 24px", display: "flex", flexDirection: "column", height: "100vh", position: "fixed", background: "#0C0D11" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 48, padding: "0 12px" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 40, padding: "0 12px" }}>
                     <img src="/brand/isotipo.svg" alt="" style={{ width: 34, height: 34 }} />
-                    <img src="/brand/logotipo-negativo.png" alt="ClickAds" style={{ height: 26, width: "auto" }} />
+                    <div>
+                        <img src="/brand/logotipo-negativo.png" alt="ClickAds" style={{ height: 26, width: "auto", display: "block" }} />
+                        <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: "0.12em", lineHeight: "13px", color: "#A084FF", marginTop: 6, whiteSpace: "nowrap" }}>LABORATORIO CREATIVO<br />DE LATAM</div>
+                    </div>
                 </div>
                 <nav style={{ display: "flex", flexDirection: "column", gap: 6, flex: 1, overflowY: 'auto' }} className="custom-scrollbar">
                     <div className={`nav-item ${activeTab === 'home' ? 'active' : ''}`} onClick={() => { setActiveTab('home'); setActiveProjectId(null); }}><Home size={18} /> Inicio</div>
+                    <div className="nav-section">Crea</div>
                     <div className={`nav-item ${activeTab === 'brand_kit' ? 'active' : ''}`} onClick={() => setActiveTab('brand_kit')}><Palette size={18} /> Kit de marca {activeBusiness && !activeKit && <span className="nav-badge">Crear</span>}</div>
                     <div className={`nav-item ${activeTab === 'generator' ? 'active' : ''}`} onClick={() => { setActiveTab('generator'); setActiveProjectId(null); }}><Sparkles size={18} /> Genera Creativos <span className="nav-badge">PRO</span></div>
                     <div className={`nav-item ${activeTab === 'paginas' ? 'active' : ''}`} onClick={() => { setActiveTab('paginas'); setActiveProjectId(null); }}><Globe size={18} /> Página de Producto <span className="nav-badge">PRO</span></div>
@@ -3609,14 +3625,13 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                     <div className={`nav-item ${activeTab === 'landing' ? 'active' : ''}`} onClick={() => { setActiveTab('landing'); setActiveProjectId(null); }}><Layout size={18} /> Generar Landing Page</div>
                     <div className={`nav-item ${activeTab === 'logo_generator' ? 'active' : ''}`} onClick={() => setActiveTab('logo_generator')}><Sparkles size={18} /> Generar Logo</div>
                     <div className={`nav-item ${activeTab === 'photo_studio' ? 'active' : ''}`} onClick={() => setActiveTab('photo_studio')}><Camera size={18} /> Photo Studio</div>
+                    <div className="nav-section">Investiga</div>
                     <div className={`nav-item ${activeTab === 'research' ? 'active' : ''}`} onClick={() => setActiveTab('research')}><Search size={18} /> Investigación de Producto</div>
                     <div className={`nav-item ${activeTab === 'objections' ? 'active' : ''}`} onClick={() => setActiveTab('objections')}><ShieldOff size={18} /> Destructor de Objeciones</div>
                     <div className={`nav-item ${activeTab === 'angulos' ? 'active' : ''}`} onClick={() => { setActiveTab('angulos'); setActiveProjectId(null); }}><TrendingUp size={18} /> Buscar Ángulos</div>
                     <div className={`nav-item ${activeTab === 'comparador' ? 'active' : ''}`} onClick={() => { setActiveTab('comparador'); setActiveProjectId(null); }}><Target size={18} /> Comparar Productos</div>
-
-
+                    <div className="nav-section">Tu laboratorio</div>
                     <div className={`nav-item ${activeTab === 'library' ? 'active' : ''}`} onClick={() => setActiveTab('library')}><Bookmark size={18} /> Mi Biblioteca</div>
-
                     <div className={`nav-item ${activeTab === 'tutorials' ? 'active' : ''}`} onClick={() => setActiveTab('tutorials')}>
                         <PlayCircle size={18} /> Tutoriales para usar esta app
                     </div>
@@ -3717,30 +3732,226 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                     </div>
                 )}
 
-                {/* ===== HOME TAB ===== */}
-                {activeTab === 'home' && (
+                {/* ===== HOME TAB: el laboratorio creativo ===== */}
+                {activeTab === 'home' && (() => {
+                    const firstName = (user?.name || "").trim().split(/\s+/)[0];
+                    const creativosCount = projects.reduce((acc, p) => acc + (p.results?.length || 0), 0);
+                    const formatosCount = AD_TYPES.length + AD_TYPES_2027.length;
+                    return (
                     <div style={{ width: "100%" }} className="anim-in">
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 40 }}>
-                            <div>
-                                <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 8 }}>Bienvenido, {user?.name || "Usuario"}!</h1>
-                                <p style={{ color: "#A6A8B6" }}>Este es tu resumen de actividad en ClickAds.</p>
+                        <div className="lab-hero">
+                            <div className="lab-rays" aria-hidden="true">
+                                <span style={{ width: 56 }} />
+                                <span style={{ width: 88, opacity: 0.75 }} />
+                                <span style={{ width: 56, opacity: 0.5 }} />
                             </div>
-                            <div style={{ display: "flex", gap: 16 }}>
+                            <span className="lab-eyebrow"><Zap size={13} /> LABORATORIO CREATIVO · LATAM</span>
+                            <p style={{ color: "#A6A8B6", fontSize: 16, margin: "24px 0 8px" }}>{firstName ? `Hola, ${firstName}.` : "Hola."} Te damos la bienvenida.</p>
+                            <h1 style={{ fontFamily: "Outfit, sans-serif", fontSize: 48, lineHeight: 1.08, fontWeight: 800, margin: 0, maxWidth: 760, letterSpacing: "-0.01em" }}>
+                                Estás en el <span style={{ color: "#A084FF" }}>laboratorio</span> creativo más grande de LATAM.
+                            </h1>
+                            <p style={{ color: "#A6A8B6", fontSize: 18, lineHeight: 1.55, margin: "16px 0 32px", maxWidth: 640 }}>
+                                Aquí investigas tu producto, encuentras el ángulo que vende y lanzas creativos listos para testear en Meta y TikTok. Sin diseñador ni agencia.
+                            </p>
+                            <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+                                <button className="btn-primary" style={{ boxShadow: "var(--glow-violeta)", padding: "14px 24px", fontSize: 15 }} onClick={() => { setActiveTab('generator'); setActiveProjectId(null); }}><Sparkles size={18} /> Generar creativos</button>
+                                <button className="lab-btn-ghost" onClick={() => setActiveTab('research')}><Search size={18} /> Investigar un producto</button>
+                            </div>
+                            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 16, marginTop: 40 }}>
                                 <div className="home-stat">
-                                    <div style={{ fontSize: 10, fontWeight: 900, color: "#A084FF", textTransform: "uppercase" }}>Imágenes Generadas</div>
-                                    <div style={{ fontSize: 28, fontWeight: 900 }}>{projects.reduce((acc, p) => acc + (p.results?.length || 0), 0)}</div>
+                                    <div style={{ fontSize: 30, fontWeight: 800, fontFamily: "Outfit, sans-serif" }}>{creativosCount}</div>
+                                    <div style={{ fontSize: 13, color: "#A6A8B6" }}>{creativosCount === 1 ? "creativo salido" : "creativos salidos"} de tu laboratorio</div>
                                 </div>
                                 <div className="home-stat">
-                                    <div style={{ fontSize: 10, fontWeight: 900, color: "#3DD68C", textTransform: "uppercase" }}>Clases Subidas</div>
-                                    <div style={{ fontSize: 28, fontWeight: 900 }}>{modules.reduce((acc, m) => acc + (m.videos?.length || 0), 0)}</div>
+                                    <div style={{ fontSize: 30, fontWeight: 800, fontFamily: "Outfit, sans-serif" }}>{formatosCount}</div>
+                                    <div style={{ fontSize: 13, color: "#A6A8B6" }}>formatos y ángulos de venta para experimentar</div>
+                                </div>
+                                <div className="home-stat">
+                                    <div style={{ fontSize: 30, fontWeight: 800, fontFamily: "Outfit, sans-serif" }}>12</div>
+                                    <div style={{ fontSize: 13, color: "#A6A8B6" }}>herramientas con IA en un solo lugar</div>
+                                </div>
+                                <div className="home-stat" style={{ cursor: "pointer" }} onClick={() => setActiveTab('brand_kit')}>
+                                    <div style={{ fontSize: 20, fontWeight: 800, fontFamily: "Outfit, sans-serif", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{activeBusiness?.name || "Tu marca"}</div>
+                                    <div style={{ fontSize: 13, color: activeKit ? "#3DD68C" : "#A6A8B6" }}>{activeKit ? "Proyecto activo · kit de marca listo" : "Proyecto activo · crea tu kit de marca"}</div>
                                 </div>
                             </div>
                         </div>
 
-                        <div style={{ display: "grid", gridTemplateColumns: "1.5fr 1fr", gap: 32 }}>
+                        {creativosCount === 0 && (
+                            <div className="glass-card" style={{ marginTop: 24, padding: "20px 24px", borderRadius: 20, display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
+                                <div style={{ width: 40, height: 40, borderRadius: 12, background: "rgba(110,56,247,0.12)", display: "grid", placeItems: "center", color: "#A084FF", flex: "none" }}><UploadCloud size={20} /></div>
+                                <div style={{ flex: 1, minWidth: 220 }}>
+                                    <div style={{ fontWeight: 700 }}>Tu primer experimento empieza con una foto.</div>
+                                    <div style={{ fontSize: 13, color: "#A6A8B6" }}>Aún no tienes creativos. Sube la foto de tu producto, elige un formato de venta y genera tus primeras variantes.</div>
+                                </div>
+                                <button className="lab-btn-ghost" onClick={() => { setActiveTab('generator'); setActiveProjectId(null); }}>Empezar ahora <ChevronRight size={16} /></button>
+                            </div>
+                        )}
+
+                        <div style={{ marginTop: 48, marginBottom: 20 }}>
+                            <h2 style={{ fontFamily: "Outfit, sans-serif", fontSize: 28, fontWeight: 700, margin: 0 }}>Cómo trabaja el <span style={{ color: "#A084FF" }}>laboratorio</span></h2>
+                            <p style={{ color: "#A6A8B6", marginTop: 6 }}>Tres estaciones, del producto al anuncio. Entra por la que necesites hoy.</p>
+                        </div>
+                        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 20 }}>
+                                <div className="glass-card" style={{ padding: 24, borderRadius: 20 }}>
+                                    <div className="lab-step" style={{ marginBottom: 16 }}>
+                                        <div className="lab-step-num">01</div>
+                                        <div>
+                                            <div style={{ fontFamily: "Outfit, sans-serif", fontWeight: 700, fontSize: 20 }}>Investiga</div>
+                                            <div style={{ fontSize: 13, color: "#A6A8B6", marginTop: 2 }}>Encuentra qué vender y cómo venderlo antes de gastar en anuncios.</div>
+                                        </div>
+                                    </div>
+                                    <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                                        <div className="home-proj-row" style={{ padding: "12px 14px" }} onClick={() => setActiveTab('research')}>
+                                            <div style={{ width: 40, height: 40, borderRadius: 12, flex: "none", background: "rgba(110, 56, 247, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#A084FF" }}>
+                                                <Search size={20} />
+                                            </div>
+                                            <div style={{ flex: 1, minWidth: 0 }}>
+                                                <div style={{ fontWeight: 700, fontSize: 14 }}>Investigación de producto</div>
+                                                <div style={{ fontSize: 12, color: "#8B8E9C" }}>Mercado, avatar y competencia</div>
+                                            </div>
+                                            <ChevronRight size={16} color="#6B6E7B" />
+                                        </div>
+                                        <div className="home-proj-row" style={{ padding: "12px 14px" }} onClick={() => { setActiveTab('angulos'); setActiveProjectId(null); }}>
+                                            <div style={{ width: 40, height: 40, borderRadius: 12, flex: "none", background: "rgba(110, 56, 247, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#A084FF" }}>
+                                                <TrendingUp size={20} />
+                                            </div>
+                                            <div style={{ flex: 1, minWidth: 0 }}>
+                                                <div style={{ fontWeight: 700, fontSize: 14 }}>Buscar ángulos</div>
+                                                <div style={{ fontSize: 12, color: "#8B8E9C" }}>Ángulos de venta ganadores</div>
+                                            </div>
+                                            <ChevronRight size={16} color="#6B6E7B" />
+                                        </div>
+                                        <div className="home-proj-row" style={{ padding: "12px 14px" }} onClick={() => setActiveTab('objections')}>
+                                            <div style={{ width: 40, height: 40, borderRadius: 12, flex: "none", background: "rgba(110, 56, 247, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#A084FF" }}>
+                                                <ShieldOff size={20} />
+                                            </div>
+                                            <div style={{ flex: 1, minWidth: 0 }}>
+                                                <div style={{ fontWeight: 700, fontSize: 14 }}>Destructor de objeciones</div>
+                                                <div style={{ fontSize: 12, color: "#8B8E9C" }}>Respuestas a cada duda</div>
+                                            </div>
+                                            <ChevronRight size={16} color="#6B6E7B" />
+                                        </div>
+                                        <div className="home-proj-row" style={{ padding: "12px 14px" }} onClick={() => { setActiveTab('comparador'); setActiveProjectId(null); }}>
+                                            <div style={{ width: 40, height: 40, borderRadius: 12, flex: "none", background: "rgba(110, 56, 247, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#A084FF" }}>
+                                                <Target size={20} />
+                                            </div>
+                                            <div style={{ flex: 1, minWidth: 0 }}>
+                                                <div style={{ fontWeight: 700, fontSize: 14 }}>Comparar productos</div>
+                                                <div style={{ fontSize: 12, color: "#8B8E9C" }}>¿Cuál lanzo primero?</div>
+                                            </div>
+                                            <ChevronRight size={16} color="#6B6E7B" />
+                                        </div>
+                                    </div>
+                                </div>
+                                <div className="glass-card" style={{ padding: 24, borderRadius: 20 }}>
+                                    <div className="lab-step" style={{ marginBottom: 16 }}>
+                                        <div className="lab-step-num">02</div>
+                                        <div>
+                                            <div style={{ fontFamily: "Outfit, sans-serif", fontWeight: 700, fontSize: 20 }}>Crea</div>
+                                            <div style={{ fontSize: 13, color: "#A6A8B6", marginTop: 2 }}>Convierte la foto de tu producto en creativos listos para Meta y TikTok.</div>
+                                        </div>
+                                    </div>
+                                    <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                                        <div className="home-proj-row" style={{ padding: "12px 14px" }} onClick={() => { setActiveTab('generator'); setActiveProjectId(null); }}>
+                                            <div style={{ width: 40, height: 40, borderRadius: 12, flex: "none", background: "rgba(110, 56, 247, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#A084FF" }}>
+                                                <Image size={20} />
+                                            </div>
+                                            <div style={{ flex: 1, minWidth: 0 }}>
+                                                <div style={{ fontWeight: 700, fontSize: 14 }}>Genera creativos</div>
+                                                <div style={{ fontSize: 12, color: "#8B8E9C" }}>Formatos de venta y ángulos</div>
+                                            </div>
+                                            <ChevronRight size={16} color="#6B6E7B" />
+                                        </div>
+                                        <div className="home-proj-row" style={{ padding: "12px 14px" }} onClick={() => { setActiveTab('ugc_generator'); setActiveProjectId(null); }}>
+                                            <div style={{ width: 40, height: 40, borderRadius: 12, flex: "none", background: "rgba(110, 56, 247, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#A084FF" }}>
+                                                <Sparkles size={20} />
+                                            </div>
+                                            <div style={{ flex: 1, minWidth: 0 }}>
+                                                <div style={{ fontWeight: 700, fontSize: 14 }}>Imágenes UGC</div>
+                                                <div style={{ fontSize: 12, color: "#8B8E9C" }}>Escenas con personas reales</div>
+                                            </div>
+                                            <ChevronRight size={16} color="#6B6E7B" />
+                                        </div>
+                                        <div className="home-proj-row" style={{ padding: "12px 14px" }} onClick={() => setActiveTab('photo_studio')}>
+                                            <div style={{ width: 40, height: 40, borderRadius: 12, flex: "none", background: "rgba(110, 56, 247, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#A084FF" }}>
+                                                <Camera size={20} />
+                                            </div>
+                                            <div style={{ flex: 1, minWidth: 0 }}>
+                                                <div style={{ fontWeight: 700, fontSize: 14 }}>Photo Studio</div>
+                                                <div style={{ fontSize: 12, color: "#8B8E9C" }}>Fotos de producto profesionales</div>
+                                            </div>
+                                            <ChevronRight size={16} color="#6B6E7B" />
+                                        </div>
+                                        <div className="home-proj-row" style={{ padding: "12px 14px" }} onClick={() => setActiveTab('logo_generator')}>
+                                            <div style={{ width: 40, height: 40, borderRadius: 12, flex: "none", background: "rgba(110, 56, 247, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#A084FF" }}>
+                                                <Palette size={20} />
+                                            </div>
+                                            <div style={{ flex: 1, minWidth: 0 }}>
+                                                <div style={{ fontWeight: 700, fontSize: 14 }}>Generar logo</div>
+                                                <div style={{ fontSize: 12, color: "#8B8E9C" }}>Identidad para tu marca</div>
+                                            </div>
+                                            <ChevronRight size={16} color="#6B6E7B" />
+                                        </div>
+                                    </div>
+                                </div>
+                                <div className="glass-card" style={{ padding: 24, borderRadius: 20 }}>
+                                    <div className="lab-step" style={{ marginBottom: 16 }}>
+                                        <div className="lab-step-num">03</div>
+                                        <div>
+                                            <div style={{ fontFamily: "Outfit, sans-serif", fontWeight: 700, fontSize: 20 }}>Convierte</div>
+                                            <div style={{ fontSize: 13, color: "#A6A8B6", marginTop: 2 }}>Lleva el clic a la venta con páginas y prueba social.</div>
+                                        </div>
+                                    </div>
+                                    <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                                        <div className="home-proj-row" style={{ padding: "12px 14px" }} onClick={() => { setActiveTab('paginas'); setActiveProjectId(null); }}>
+                                            <div style={{ width: 40, height: 40, borderRadius: 12, flex: "none", background: "rgba(110, 56, 247, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#A084FF" }}>
+                                                <Globe size={20} />
+                                            </div>
+                                            <div style={{ flex: 1, minWidth: 0 }}>
+                                                <div style={{ fontWeight: 700, fontSize: 14 }}>Página de producto</div>
+                                                <div style={{ fontSize: 12, color: "#8B8E9C" }}>Página completa + export a Shopify</div>
+                                            </div>
+                                            <ChevronRight size={16} color="#6B6E7B" />
+                                        </div>
+                                        <div className="home-proj-row" style={{ padding: "12px 14px" }} onClick={() => { setActiveTab('landing'); setActiveProjectId(null); }}>
+                                            <div style={{ width: 40, height: 40, borderRadius: 12, flex: "none", background: "rgba(110, 56, 247, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#A084FF" }}>
+                                                <Layout size={20} />
+                                            </div>
+                                            <div style={{ flex: 1, minWidth: 0 }}>
+                                                <div style={{ fontWeight: 700, fontSize: 14 }}>Landing page</div>
+                                                <div style={{ fontSize: 12, color: "#8B8E9C" }}>Secciones web que venden</div>
+                                            </div>
+                                            <ChevronRight size={16} color="#6B6E7B" />
+                                        </div>
+                                        <div className="home-proj-row" style={{ padding: "12px 14px" }} onClick={() => { setActiveTab('wa_reviews'); setActiveProjectId(null); }}>
+                                            <div style={{ width: 40, height: 40, borderRadius: 12, flex: "none", background: "rgba(110, 56, 247, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#A084FF" }}>
+                                                <MessageSquare size={20} />
+                                            </div>
+                                            <div style={{ flex: 1, minWidth: 0 }}>
+                                                <div style={{ fontWeight: 700, fontSize: 14 }}>Reseñas de WhatsApp</div>
+                                                <div style={{ fontSize: 12, color: "#8B8E9C" }}>Capturas de chat con clientes</div>
+                                            </div>
+                                            <ChevronRight size={16} color="#6B6E7B" />
+                                        </div>
+                                        <div className="home-proj-row" style={{ padding: "12px 14px" }} onClick={() => { setActiveTab('review_photos'); setActiveProjectId(null); }}>
+                                            <div style={{ width: 40, height: 40, borderRadius: 12, flex: "none", background: "rgba(110, 56, 247, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#A084FF" }}>
+                                                <Award size={20} />
+                                            </div>
+                                            <div style={{ flex: 1, minWidth: 0 }}>
+                                                <div style={{ fontWeight: 700, fontSize: 14 }}>Fotos de reseña</div>
+                                                <div style={{ fontSize: 12, color: "#8B8E9C" }}>Foto + texto de cliente</div>
+                                            </div>
+                                            <ChevronRight size={16} color="#6B6E7B" />
+                                        </div>
+                                    </div>
+                                </div>
+                        </div>
+
+                        <div style={{ display: "grid", gridTemplateColumns: "1.5fr 1fr", gap: 32, marginTop: 32 }}>
                             <div className="glass-card" style={{ padding: 32 }}>
                                 <h2 style={{ fontSize: 20, fontWeight: 900, marginBottom: 24, display: "flex", alignItems: "center", gap: 12 }}>
-                                    <PlayCircle size={24} color="#A084FF" /> Clases Disponibles
+                                    <PlayCircle size={24} color="#A084FF" /> Clases del laboratorio
                                 </h2>
                                 <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
                                     {modules.flatMap(m => m.videos).slice(0, 2).map((video, idx) => (
@@ -3750,7 +3961,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                             </div>
                                             <div style={{ flex: 1 }}>
                                                 <div style={{ fontWeight: 800, fontSize: 15 }}>{video.title}</div>
-                                                <div style={{ fontSize: 12, color: "#8B8E9C" }}>Módulo de aprendizaje</div>
+                                                <div style={{ fontSize: 12, color: "#8B8E9C" }}>Aprende a sacarle todo al laboratorio</div>
                                             </div>
                                             <ChevronRight size={18} color="#6B6E7B" />
                                         </div>
@@ -3804,89 +4015,9 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                             </div>
                         </div>
 
-                        <div style={{ marginTop: 32 }} className="glass-card">
-                            <div style={{ padding: 32, borderBottom: "1px solid rgba(255,255,255,0.05)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                                <h2 style={{ fontSize: 20, fontWeight: 900, display: "flex", alignItems: "center", gap: 12 }}>
-                                    <Sparkles size={24} color="#A084FF" /> Accesos Rápidos
-                                </h2>
-                            </div>
-                            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 24, padding: 32 }}>
-                                <div className="home-tool-card" onClick={() => setActiveTab('generator')}>
-                                    <div style={{ width: 44, height: 44, borderRadius: 12, background: "rgba(110, 56, 247, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#A084FF" }}>
-                                        <Image size={24} />
-                                    </div>
-                                    <div>
-                                        <div style={{ fontWeight: 800 }}>Generador</div>
-                                        <div style={{ fontSize: 11, color: "#8B8E9C" }}>Crea creativos virales</div>
-                                    </div>
-                                </div>
-                                <div className="home-tool-card" onClick={() => setActiveTab('landing')}>
-                                    <div style={{ width: 44, height: 44, borderRadius: 12, background: "rgba(16, 185, 129, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#3DD68C" }}>
-                                        <Layout size={24} />
-                                    </div>
-                                    <div>
-                                        <div style={{ fontWeight: 800 }}>Landings</div>
-                                        <div style={{ fontSize: 11, color: "#8B8E9C" }}>Diséña secciones web</div>
-                                    </div>
-                                </div>
-                                <div className="home-tool-card" onClick={() => setActiveTab('logo_generator')}>
-                                    <div style={{ width: 44, height: 44, borderRadius: 12, background: "rgba(59, 130, 246, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#3B82F6" }}>
-                                        <Sparkles size={24} />
-                                    </div>
-                                    <div>
-                                        <div style={{ fontWeight: 800 }}>Logotipos</div>
-                                        <div style={{ fontSize: 11, color: "#8B8E9C" }}>Identidad de marca</div>
-                                    </div>
-                                </div>
-                                <div className="home-tool-card" onClick={() => setActiveTab('wa_reviews')}>
-                                    <div style={{ width: 44, height: 44, borderRadius: 12, background: "rgba(16, 185, 129, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#3DD68C" }}>
-                                        <MessageSquare size={24} />
-                                    </div>
-                                    <div>
-                                        <div style={{ fontWeight: 800 }}>WhatsApp Reviews AI</div>
-                                        <div style={{ fontSize: 11, color: "#8B8E9C" }}>Reseñas en captura de chat</div>
-                                    </div>
-                                </div>
-                                <div className="home-tool-card" onClick={() => setActiveTab('review_photos')}>
-                                    <div style={{ width: 44, height: 44, borderRadius: 12, background: "rgba(245, 158, 11, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#F59E0B" }}>
-                                        <Award size={24} />
-                                    </div>
-                                    <div>
-                                        <div style={{ fontWeight: 800 }}>Fotos de Reseña</div>
-                                        <div style={{ fontSize: 11, color: "#8B8E9C" }}>Foto + texto de reseña</div>
-                                    </div>
-                                </div>
-                                <div className="home-tool-card" onClick={() => setActiveTab('angulos')}>
-                                    <div style={{ width: 44, height: 44, borderRadius: 12, background: "rgba(16, 185, 129, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#3DD68C" }}>
-                                        <TrendingUp size={24} />
-                                    </div>
-                                    <div>
-                                        <div style={{ fontWeight: 800 }}>Buscar Ángulos</div>
-                                        <div style={{ fontSize: 11, color: "#8B8E9C" }}>Ángulos de venta ganadores</div>
-                                    </div>
-                                </div>
-                                <div className="home-tool-card" onClick={() => setActiveTab('comparador')}>
-                                    <div style={{ width: 44, height: 44, borderRadius: 12, background: "rgba(110, 56, 247, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#A084FF" }}>
-                                        <Target size={24} />
-                                    </div>
-                                    <div>
-                                        <div style={{ fontWeight: 800 }}>Comparar Productos</div>
-                                        <div style={{ fontSize: 11, color: "#8B8E9C" }}>¿Cuál lanzo primero?</div>
-                                    </div>
-                                </div>
-                                <div className="home-tool-card" onClick={() => setActiveTab('paginas')}>
-                                    <div style={{ width: 44, height: 44, borderRadius: 12, background: "rgba(160, 132, 255, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#A084FF" }}>
-                                        <Globe size={24} />
-                                    </div>
-                                    <div>
-                                        <div style={{ fontWeight: 800 }}>Páginas de Producto</div>
-                                        <div style={{ fontSize: 11, color: "#8B8E9C" }}>Página completa + export Shopify</div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
                     </div>
-                )}
+                    );
+                })()}
 
 
 
@@ -3899,7 +4030,8 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                         </div>
                         {!activeProjectId ? (
                             <>
-                                <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 40 }}>Mis productos <span style={{ color: "#A6A8B6", fontWeight: 600, fontSize: 18 }}>· {activeBusiness?.name}</span></h1>
+                                <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 8 }}>Mis productos <span style={{ color: "#A6A8B6", fontWeight: 600, fontSize: 18 }}>· {activeBusiness?.name}</span></h1>
+                                <p style={{ color: "#A6A8B6", marginBottom: 32 }}>Cada producto es un experimento del laboratorio: súbelo, prueba formatos de venta y quédate con los creativos que ganan.</p>
                                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 24 }}>
                                     <div onClick={() => setShowProjectModal(true)} className="project-card" style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, border: "2px dashed rgba(110, 56, 247,0.3)" }}>
                                         <Plus size={24} /> <span style={{ fontWeight: 800 }}>Nuevo producto</span>
@@ -4653,7 +4785,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                             {ugcResults.length === 0 && !ugcGenerating && (
                                                 <div style={{ gridColumn: "1 / -1", textAlign: "center", padding: "80px 20px" }}>
                                                     <Sparkles size={40} style={{ color: "#A084FF", opacity: 0.25, marginBottom: 16, margin: "0 auto" }} />
-                                                    <h3 style={{ fontSize: 16, fontWeight: 700, color: "#E5E7EB", marginBottom: 8 }}>No hay imágenes UGC generadas aún</h3>
+                                                    <h3 style={{ fontSize: 16, fontWeight: 700, color: "#E5E7EB", marginBottom: 8 }}>Aún no tienes imágenes UGC</h3>
                                                     <p style={{ color: "#8B8E9C", fontSize: 13, maxWidth: 420, margin: "0 auto" }}>Sube la foto de tu producto en el panel izquierdo y haz clic en "Generar Escena UGC" para crear escenas hiperrealistas.</p>
                                                 </div>
                                             )}
@@ -4889,7 +5021,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                             {reviewPhotoResults.length === 0 && !reviewPhotoGenerating && (
                                                 <div style={{ gridColumn: "1 / -1", textAlign: "center", padding: "80px 20px" }}>
                                                     <Award size={40} style={{ color: "#F59E0B", opacity: 0.25, marginBottom: 16, margin: "0 auto" }} />
-                                                    <h3 style={{ fontSize: 16, fontWeight: 700, color: "#E5E7EB", marginBottom: 8 }}>No hay fotos generadas aún</h3>
+                                                    <h3 style={{ fontSize: 16, fontWeight: 700, color: "#E5E7EB", marginBottom: 8 }}>Aún no tienes fotos de reseña</h3>
                                                     <p style={{ color: "#8B8E9C", fontSize: 13, maxWidth: 420, margin: "0 auto" }}>Sube la foto de tu producto en el panel izquierdo y haz clic en "Generar Foto de Reseña".</p>
                                                 </div>
                                             )}
@@ -5038,7 +5170,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                     )) : (
                                         <div style={{ textAlign: "center", opacity: 0.3, marginTop: 60 }}>
                                             <BookOpen size={48} style={{ margin: "0 auto 16px" }} />
-                                            <p>No hay investigaciones aún</p>
+                                            <p>Aún no tienes investigaciones. Empieza por tu producto estrella.</p>
                                         </div>
                                     )}
                                 </div>
@@ -5359,7 +5491,8 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                 {
                     activeTab === 'library' && (
                         <div style={{ width: "100%" }}>
-                            <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 40 }}>Mi Biblioteca</h1>
+                            <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 8 }}>Mi Biblioteca</h1>
+                            <p style={{ color: "#A6A8B6", marginBottom: 32 }}>Los mejores resultados de tu laboratorio, guardados por producto.</p>
 
                             {bizLibrary.length > 0 && (
                                 <div style={{ display: "flex", gap: 8, marginBottom: 32, overflowX: "auto", paddingBottom: 8 }}>
@@ -6643,7 +6776,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                             <div style={{ flex: 1 }}><div style={{ fontWeight: 800 }}>{item.name}</div><div style={{ fontSize: 11, color: "#6B6E7B" }}>{item.date}</div></div>
                                             <ChevronRight size={18} color="#6B6E7B" />
                                         </div>
-                                    )) : <div style={{ textAlign: "center", opacity: 0.3, marginTop: 60 }}><TrendingUp size={48} style={{ margin: "0 auto 16px" }} /><p>Aún no has buscado ángulos</p></div>}
+                                    )) : <div style={{ textAlign: "center", opacity: 0.3, marginTop: 60 }}><TrendingUp size={48} style={{ margin: "0 auto 16px" }} /><p>Aún no has buscado ángulos. Cada producto tiene uno que vende más.</p></div>}
                                 </div>
                             </div>
                         </div>
