@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import crypto from "crypto";
 import { sendWelcomeEmail } from "@/app/lib/welcomeEmail";
+import { sendPurchaseToMeta, whopAmount } from "@/app/lib/metaCapi";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +14,8 @@ export const dynamic = "force-dynamic";
 // - WHOP_WEBHOOK_SECRET: secreto que muestra Whop al crear el webhook. Si está, se verifica la firma.
 // - WHOP_PRODUCT_ID (opcional): solo procesa compras de ese producto (prod_...).
 // - RESEND_API_KEY / RESEND_FROM: correo de bienvenida (ver app/lib/welcomeEmail.ts).
+// - META_CAPI_TOKEN (+ opcionales META_PIXEL_ID, META_TEST_EVENT_CODE): Purchase a Meta por la API de
+//   Conversiones en cada payment.succeeded (ver app/lib/metaCapi.ts).
 
 const GRANT_EVENTS = ["payment.succeeded", "membership.activated", "membership.went_valid"];
 
@@ -59,8 +62,27 @@ export async function POST(req: Request) {
         }
 
         const user = data.user || data.member?.user || data.membership?.user || {};
-        const email: string | undefined = (user.email || data.email)?.toLowerCase().trim();
+        // Whop manda el correo en data.customer_email (API nueva) o dentro de user (API anterior).
+        const email: string | undefined = (user.email || data.customer_email || data.email)?.toLowerCase().trim();
         const fullName: string | undefined = user.name || user.username;
+
+        // Purchase a Meta por la API de Conversiones. event_id "whop_<id del pago>" = el mismo que
+        // dispara el píxel en /gracias, así Meta lo cuenta una sola vez. Si falla no corta el flujo.
+        if (type === "payment.succeeded" && data.id) {
+            const paidAt = Date.parse(data.paid_at || data.created_at || "");
+            const currency = typeof data.currency === "string" ? data.currency
+                : (data.total && typeof data.total === "object" ? data.total.currency : undefined);
+            await sendPurchaseToMeta({
+                paymentId: String(data.id),
+                email,
+                fullName: user.name,
+                userId: user.id,
+                value: whopAmount(data),
+                // whopAmount usa usd_total si viene, y ese monto siempre está en dólares.
+                currency: data.usd_total != null ? "USD" : currency,
+                eventTime: Number.isFinite(paidAt) ? Math.floor(paidAt / 1000) : undefined,
+            });
+        }
 
         // Sin email no podemos registrar; respondemos 200 para que Whop no reintente.
         if (!email) {
