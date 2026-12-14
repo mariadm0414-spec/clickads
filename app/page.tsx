@@ -502,6 +502,53 @@ export default function Home() {
                 </div>
             </section>
 
+            {/* Testimonios: justo después del video del hero */}
+            <section style={{ padding: isMobile ? "8px 20px 72px" : "16px 24px 100px", background: "transparent", position: "relative", zIndex: 3 }}>
+                <div style={{ textAlign: "center" }}>
+                    <h2 style={{ fontSize: "clamp(32px, 6vw, 56px)", fontWeight: 900, marginBottom: 16 }}>Resultados reales de <span className="gradient-text">personas reales</span></h2>
+                    <p style={{ fontSize: 18, color: "#A6A8B6", marginBottom: 32, opacity: 0.7 }}>Mira cómo otros ya están escalando con ClickADS.</p>
+
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 32, maxWidth: 1000, margin: "0 auto" }}>
+                        {[
+                            {
+                                id: "Fcv-TIg_jjk",
+                                name: "Julian",
+                                role: "CEO de Plant PWR",
+                                title: "Testimonio Julian"
+                            },
+                            {
+                                id: "gN3GnIJfPmI",
+                                name: "Sofia Baena",
+                                role: "CEO de varios Ecommerce",
+                                title: "Testimonio Sofia Baena"
+                            }
+                        ].map((video, idx) => (
+                            <div key={idx} style={{ background: "#101216", border: "1px solid rgba(255,255,255,0.05)", borderRadius: 32, padding: 24, textAlign: "left" }}>
+                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
+                                    <div>
+                                        <h4 style={{ fontSize: 18, fontWeight: 800, color: "#fff" }}>{video.title}</h4>
+                                        <p style={{ fontSize: 12, color: "#A084FF", fontWeight: 700 }}>{video.name} - {video.role}</p>
+                                    </div>
+                                    <MessageSquare size={20} color="rgba(255,255,255,0.3)" />
+                                </div>
+                                <div style={{ position: "relative", borderRadius: 20, overflow: "hidden", aspectRatio: "9/16", background: "#000" }}>
+                                    <iframe
+                                        width="100%"
+                                        height="100%"
+                                        src={`https://www.youtube.com/embed/${video.id}`}
+                                        title={video.title}
+                                        frameBorder="0"
+                                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                                        allowFullScreen
+                                        style={{ border: "none" }}
+                                    ></iframe>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            </section>
+
             {/* Dolores: justo después del hero (problema → agitación → salida) */}
             <section id="dolores" style={{ padding: isMobile ? "64px 20px" : "80px 24px", background: "#101216", position: "relative", zIndex: 3, borderTop: "1px solid rgba(255,255,255,0.05)", borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
                 <div style={{ maxWidth: 800, margin: "0 auto", textAlign: "center" }}>
@@ -675,52 +722,6 @@ export default function Home() {
 
             
 
-{/* Testimonials Section - Moved below Hero CTA */}
-            <section style={{ padding: "0 24px 100px", background: "transparent", position: "relative", zIndex: 3 }}>
-                <div style={{ textAlign: "center" }}>
-                    <h2 style={{ fontSize: "clamp(32px, 6vw, 56px)", fontWeight: 900, marginBottom: 16 }}>Resultados reales de <span className="gradient-text">personas reales</span></h2>
-                    <p style={{ fontSize: 18, color: "#A6A8B6", marginBottom: 32, opacity: 0.7 }}>Mira cómo otros ya están escalando con ClickADS.</p>
-
-                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 32, maxWidth: 1000, margin: "0 auto" }}>
-                        {[
-                            {
-                                id: "Fcv-TIg_jjk",
-                                name: "Julian",
-                                role: "CEO de Plant PWR",
-                                title: "Testimonio Julian"
-                            },
-                            {
-                                id: "gN3GnIJfPmI",
-                                name: "Sofia Baena",
-                                role: "CEO de varios Ecommerce",
-                                title: "Testimonio Sofia Baena"
-                            }
-                        ].map((video, idx) => (
-                            <div key={idx} style={{ background: "#101216", border: "1px solid rgba(255,255,255,0.05)", borderRadius: 32, padding: 24, textAlign: "left" }}>
-                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
-                                    <div>
-                                        <h4 style={{ fontSize: 18, fontWeight: 800, color: "#fff" }}>{video.title}</h4>
-                                        <p style={{ fontSize: 12, color: "#A084FF", fontWeight: 700 }}>{video.name} - {video.role}</p>
-                                    </div>
-                                    <MessageSquare size={20} color="rgba(255,255,255,0.3)" />
-                                </div>
-                                <div style={{ position: "relative", borderRadius: 20, overflow: "hidden", aspectRatio: "9/16", background: "#000" }}>
-                                    <iframe
-                                        width="100%"
-                                        height="100%"
-                                        src={`https://www.youtube.com/embed/${video.id}`}
-                                        title={video.title}
-                                        frameBorder="0"
-                                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                                        allowFullScreen
-                                        style={{ border: "none" }}
-                                    ></iframe>
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                </div>
-            </section>
 
             
 
