@@ -9,6 +9,8 @@ const NotificationToast = dynamic(() => import("@/app/components/NotificationToa
 const BeforeAfterSlider = dynamic(() => import("@/app/components/BeforeAfterSlider"), { ssr: false });
 
 import Link from "next/link";
+import MetaPixel from "@/app/components/MetaPixel";
+import { fbq, CLICKADS_PRICE, CLICKADS_CURRENCY } from "@/app/lib/metaPixel";
 import { Sparkles, Zap, Shield, Clock, Brain, AlertCircle, ShoppingCart, MessageSquare, Plus, Database, Download, Wifi, Battery, ChevronLeft, ChevronRight, Video, ShieldAlert, Layout, Play, Pause } from "lucide-react";
 
 // ── Constants ─────────────────────────────────────────────────────────────
@@ -253,6 +255,7 @@ export default function Home() {
 
     return (
         <div style={{ background: "#0C0D11", minHeight: "100vh", color: "#fff", fontFamily: "'Inter', sans-serif", overflowX: "hidden", position: "relative" }}>
+            <MetaPixel onLoadEvents={`fbq('track','ViewContent',{content_name:'ClickAds',content_ids:['prod_HZ3q85u24J4Gd'],content_type:'product',value:${CLICKADS_PRICE},currency:'${CLICKADS_CURRENCY}'});`} />
             <GalaxyCanvas />
             <NotificationToast />
             <style>{`
@@ -1755,7 +1758,7 @@ export default function Home() {
                             ))}
                         </div>
 
-                        <a href={MONTHLY_CHECKOUT_URL} className="btn-primary" style={{ width: "100%", justifyContent: "center", padding: "24px 40px", borderRadius: 20, fontSize: 24, fontWeight: 900, boxShadow: "0 20px 40px rgba(110, 56, 247,0.3)" }}>
+                        <a href={MONTHLY_CHECKOUT_URL} onClick={() => fbq("track", "InitiateCheckout", { content_name: "ClickAds", content_ids: ["prod_HZ3q85u24J4Gd"], content_type: "product", num_items: 1, value: CLICKADS_PRICE, currency: CLICKADS_CURRENCY })} className="btn-primary" style={{ width: "100%", justifyContent: "center", padding: "24px 40px", borderRadius: 20, fontSize: 24, fontWeight: 900, boxShadow: "0 20px 40px rgba(110, 56, 247,0.3)" }}>
                             Acceder a la APP Con Descuento &rarr;
                         </a>
 
