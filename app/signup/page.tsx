@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Mail, Lock, User, Loader2, ArrowLeft, CheckCircle2 } from "lucide-react";
@@ -13,6 +13,12 @@ export default function SignupPage() {
     const [error, setError] = useState("");
     const [success, setSuccess] = useState(false);
     const router = useRouter();
+
+    // El correo de bienvenida de Whop enlaza a /signup?email=... para precargar el correo.
+    useEffect(() => {
+        const pre = new URLSearchParams(window.location.search).get("email");
+        if (pre) setEmail(pre);
+    }, []);
 
     const handleSignup = async (e: React.FormEvent) => {
         e.preventDefault();

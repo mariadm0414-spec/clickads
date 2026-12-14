@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import crypto from "crypto";
+import { sendWelcomeEmail } from "@/app/lib/welcomeEmail";
 
 export const dynamic = "force-dynamic";
 
@@ -8,9 +9,10 @@ export const dynamic = "force-dynamic";
 // cuando alguien compra el producto ClickAds en Whop, se registra su correo en
 // authorized_users con status 'active'.
 //
-// Variables de entorno (Netlify):
+// Variables de entorno (Vercel, proyecto clickads):
 // - WHOP_WEBHOOK_SECRET: secreto que muestra Whop al crear el webhook. Si está, se verifica la firma.
 // - WHOP_PRODUCT_ID (opcional): solo procesa compras de ese producto (prod_...).
+// - RESEND_API_KEY / RESEND_FROM: correo de bienvenida (ver app/lib/welcomeEmail.ts).
 
 const GRANT_EVENTS = ["payment.succeeded", "membership.activated", "membership.went_valid"];
 
@@ -85,6 +87,11 @@ export async function POST(req: Request) {
         }
 
         console.log(`Whop ${type}: acceso activo para ${email}`);
+
+        // Correo de bienvenida una sola vez por compra (payment.succeeded), no en los eventos de membresía.
+        if (type === "payment.succeeded") {
+            await sendWelcomeEmail(email, fullName);
+        }
         return NextResponse.json({ success: true });
     } catch (error) {
         console.error("Whop Webhook Error:", error);
