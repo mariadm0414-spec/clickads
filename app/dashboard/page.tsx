@@ -149,7 +149,25 @@ function shuffle<T>(arr: T[]): T[] {
  * vuelve a mezclar y continúa, evitando repetir la combinación inmediatamente
  * anterior en la costura entre pasadas.
  */
-export function buildBatchCombos(count: number): CreativeCombo[] {
+export function buildBatchCombos(count: number, chosenTypes?: AdType[]): CreativeCombo[] {
+    // Ángulos elegidos por el usuario: reparto equitativo (round-robin) entre ellos,
+    // y cada ángulo va rotando sus ganchos sin repetir hasta agotarlos.
+    if (chosenTypes && chosenTypes.length > 0) {
+        const order = shuffle(chosenTypes);
+        const hookQueues = new Map<string, Hook[]>();
+        const result: CreativeCombo[] = [];
+        for (let i = 0; i < count; i++) {
+            const adType = order[i % order.length];
+            let queue = hookQueues.get(adType.id);
+            if (!queue || queue.length === 0) {
+                queue = shuffle(HOOKS);
+                hookQueues.set(adType.id, queue);
+            }
+            result.push({ adType, hook: queue.shift()! });
+        }
+        return result;
+    }
+
     const basePairs: CreativeCombo[] = [];
     for (const adType of AD_TYPES) {
         for (const hook of HOOKS) {
@@ -1465,6 +1483,8 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
 
     const [activeModuleId, setActiveModuleId] = useState<string | null>(null);
     const [selectedAngle, setSelectedAngle] = useState("HERO");
+    // Modo lote: ángulos elegidos (varios). Vacío = mezcla automática de todos los formatos de venta.
+    const [batchAngles, setBatchAngles] = useState<string[]>([]);
     const [batchCount, setBatchCount] = useState<typeof BATCH_COUNT_OPTIONS[number]>(1);
     const [genProgress, setGenProgress] = useState<{ done: number; total: number; failed: number } | null>(null);
     const [activeVideoId, setActiveVideoId] = useState<string | null>(null);
@@ -2296,7 +2316,16 @@ body{font-family:'${style.font}',sans-serif;background:${customBg};color:${custo
         reader.readAsDataURL(file);
     };
 
-    const handleGenerate = async (angleId?: string, count: number = 1) => {
+    const isAnglePicked = (id: string) => batchCount > 1 ? batchAngles.includes(id) : selectedAngle === id;
+    const pickAngle = (id: string) => {
+        if (batchCount > 1) {
+            setBatchAngles(prev => prev.includes(id) ? prev.filter(a => a !== id) : [...prev, id]);
+        } else {
+            setSelectedAngle(id);
+        }
+    };
+
+    const handleGenerate = async (angleId?: string, count: number = 1, batchAngleIds: string[] = []) => {
         if (!apiKey) {
             setToast({ msg: "⚠️ Configura tu API Key en la pestaña de Configuración para activar la IA", type: 'error' });
             return;
@@ -2332,39 +2361,42 @@ BRAND KIT (secondary to the STRICT RULES): if the format has designed elements (
         const singleAdType = [...AD_TYPES, ...AD_TYPES_2027].find(a => a.id === (angleId || "HERO")) || AD_TYPES.find(a => a.id === "HERO")!;
         const combos: CreativeCombo[] = count === 1
             ? [{ adType: singleAdType, hook: null }]
-            : buildBatchCombos(count);
+            : buildBatchCombos(count, [...AD_TYPES, ...AD_TYPES_2027].filter(a => batchAngleIds.includes(a.id)));
 
         const base64Data = activeProject.productPreview?.split(",")[1] || "";
         const mimeType = activeProject.productPreview.includes("image/png") ? "image/png" : "image/jpeg";
         const imageUrl = "gemini-3.1-flash-image-preview"; // modelo servido por APIMart
 
-        // Formatos nuevos 2027: se envía la imagen de ejemplo del formato como referencia visual.
-        const formato2027 = count === 1 ? ANGULOS_2027.find(a => a.id === singleAdType.id) : undefined;
-        let formatRef: { mimeType: string; data: string } | null = null;
-        if (formato2027) {
+        // Formatos nuevos 2027: se envía la imagen de ejemplo del formato como referencia visual
+        // (una por cada formato 2027 presente en el lote).
+        const formatRefs = new Map<string, { mimeType: string; data: string } | null>();
+        const formatos2027EnUso = ANGULOS_2027.filter(a => combos.some(c => c.adType.id === a.id));
+        await Promise.all(formatos2027EnUso.map(async f => {
             try {
-                const blob = await (await fetch(formato2027.referencia)).blob();
+                const blob = await (await fetch(f.referencia)).blob();
                 const dataUrl: string = await new Promise((resolve, reject) => {
                     const reader = new FileReader();
                     reader.onload = () => resolve(reader.result as string);
                     reader.onerror = reject;
                     reader.readAsDataURL(blob);
                 });
-                formatRef = { mimeType: blob.type || "image/jpeg", data: dataUrl.split(",")[1] || "" };
-            } catch { formatRef = null; /* si falla, se genera solo con el texto del formato */ }
-        }
+                formatRefs.set(f.id, { mimeType: blob.type || "image/jpeg", data: dataUrl.split(",")[1] || "" });
+            } catch { formatRefs.set(f.id, null); /* si falla, se genera solo con el texto del formato */ }
+        }));
         let failedCount = 0;
         let lastErrorMessage: string | null = null;
 
         const generateOneCreative = async (combo: CreativeCombo, index: number) => {
             const { adType, hook } = combo;
+            const formato2027 = ANGULOS_2027.find(a => a.id === adType.id);
+            const formatRef = formato2027 ? formatRefs.get(formato2027.id) ?? null : null;
             try {
                 await withRetry(async () => {
                     const customContext = activeProject.userPrompt ? ` INSTRUCCIONES ADICIONALES DEL USUARIO: ${activeProject.userPrompt}.` : "";
                     const priceOverlay = activeProject.adPrice ? ` RENDER PRICE TEXT PROMINENTLY: "${activeProject.adPrice}".` : "";
                     const ctaOverlay = activeProject.adCta ? ` RENDER CTA BUTTON OR TEXT PROMINENTLY: "${activeProject.adCta}".` : "";
                     const hookInstruction = hook ? ` GANCHO/HOOK OBLIGATORIO DEL MENSAJE (debe notarse en el titular/copy): ${hook.instruction}` : "";
-                    const formatPrompt = formato2027 && adType.id === formato2027.id
+                    const formatPrompt = formato2027
                         ? `RECREATE THIS AD FORMAT: "${formato2027.titulo}".
 STRICT RULES (HIGHEST PRIORITY, OVERRIDE EVERYTHING ELSE): ${formato2027.reglas}
 IMAGES PROVIDED: Image 1 = OUR PRODUCT (keep it exactly as it is: same packaging, label, shape and colors).${activeProject.logoPreview ? " Image 2 = our brand logo (use it only if the format shows a brand)." : ""}${formatRef ? " LAST IMAGE = FORMAT EXAMPLE." : ""}
@@ -4195,13 +4227,25 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                 </div>
                                                 {batchCount > 1 && (
                                                     <p style={{ fontSize: 11, color: "#A6A8B6", marginBottom: 12 }}>
-                                                        Modo lote: cada creativo combina automáticamente una plantilla visual distinta con un gancho de copy distinto (dolor, beneficio, urgencia, prueba social, curiosidad, escasez), no solo variaciones cosméticas.
+                                                        Modo lote: elige abajo uno o varios formatos y los {batchCount} creativos se reparten entre ellos, cada uno con un gancho de copy distinto (dolor, beneficio, urgencia, prueba social, curiosidad, escasez). Si no eliges ninguno, se mezclan automáticamente todos los formatos de venta.
                                                     </p>
                                                 )}
                                             </div>
 
-                                            <div style={{ opacity: batchCount > 1 ? 0.4 : 1, pointerEvents: batchCount > 1 ? "none" : "auto", transition: "opacity 0.2s" }}>
-                                                <label style={{ display: "block", fontSize: 12, fontWeight: 800, color: activeProject?.primaryColor, marginBottom: 12 }}>FORMATOS DE VENTA {batchCount > 1 ? "(se ignora en modo lote)" : ""}</label>
+                                            <div>
+                                                {batchCount > 1 && (
+                                                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, padding: "10px 12px", borderRadius: 12, border: "1px solid rgba(255,255,255,0.1)", background: "rgba(255,255,255,0.03)", marginBottom: 12, fontSize: 11, color: "#D1D5DB" }}>
+                                                        <span>
+                                                            {batchAngles.length === 0
+                                                                ? "Sin selección: se mezclan todos los formatos de venta."
+                                                                : `${batchAngles.length} formato${batchAngles.length === 1 ? "" : "s"} elegido${batchAngles.length === 1 ? "" : "s"} · ${batchCount} creativos repartidos entre ${batchAngles.length === 1 ? "él" : "ellos"}${batchAngles.length > batchCount ? ` (solo entrarán ${batchCount})` : ""}`}
+                                                        </span>
+                                                        {batchAngles.length > 0 && (
+                                                            <button onClick={() => setBatchAngles([])} style={{ background: "none", border: "none", color: getIconColor(activeProject?.primaryColor), fontSize: 11, fontWeight: 800, cursor: "pointer", flexShrink: 0 }}>Limpiar</button>
+                                                        )}
+                                                    </div>
+                                                )}
+                                                <label style={{ display: "block", fontSize: 12, fontWeight: 800, color: activeProject?.primaryColor, marginBottom: 12 }}>FORMATOS DE VENTA {batchCount > 1 ? "(elige uno o varios)" : ""}</label>
                                                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 12 }}>
                                                     {[
                                                         { id: "HERO", name: "Hero (Impactante)" },
@@ -4222,16 +4266,16 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                     ].map(ang => (
                                                         <button
                                                             key={ang.id}
-                                                            onClick={() => setSelectedAngle(ang.id)}
+                                                            onClick={() => pickAngle(ang.id)}
                                                             style={{
                                                                 padding: "10px 4px",
                                                                 borderRadius: 12,
                                                                 fontSize: 10,
                                                                 fontWeight: 800,
                                                                 cursor: "pointer",
-                                                                border: selectedAngle === ang.id ? `2px solid ${getIconColor(activeProject?.primaryColor)}` : "1px solid rgba(255,255,255,0.1)",
-                                                                background: selectedAngle === ang.id ? `${getIconColor(activeProject?.primaryColor)}20` : "transparent",
-                                                                color: selectedAngle === ang.id ? getIconColor(activeProject?.primaryColor) : "#9CA3AF"
+                                                                border: isAnglePicked(ang.id) ? `2px solid ${getIconColor(activeProject?.primaryColor)}` : "1px solid rgba(255,255,255,0.1)",
+                                                                background: isAnglePicked(ang.id) ? `${getIconColor(activeProject?.primaryColor)}20` : "transparent",
+                                                                color: isAnglePicked(ang.id) ? getIconColor(activeProject?.primaryColor) : "#9CA3AF"
                                                             }}
                                                         >
                                                             {ang.name}
@@ -4244,16 +4288,16 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                         <button
                                                             key={ang.id}
                                                             title={ang.descripcion}
-                                                            onClick={() => setSelectedAngle(ang.id)}
+                                                            onClick={() => pickAngle(ang.id)}
                                                             style={{
                                                                 padding: "10px 4px",
                                                                 borderRadius: 12,
                                                                 fontSize: 10,
                                                                 fontWeight: 800,
                                                                 cursor: "pointer",
-                                                                border: selectedAngle === ang.id ? `2px solid ${getIconColor(activeProject?.primaryColor)}` : "1px solid rgba(255,255,255,0.1)",
-                                                                background: selectedAngle === ang.id ? `${getIconColor(activeProject?.primaryColor)}20` : "transparent",
-                                                                color: selectedAngle === ang.id ? getIconColor(activeProject?.primaryColor) : "#9CA3AF"
+                                                                border: isAnglePicked(ang.id) ? `2px solid ${getIconColor(activeProject?.primaryColor)}` : "1px solid rgba(255,255,255,0.1)",
+                                                                background: isAnglePicked(ang.id) ? `${getIconColor(activeProject?.primaryColor)}20` : "transparent",
+                                                                color: isAnglePicked(ang.id) ? getIconColor(activeProject?.primaryColor) : "#9CA3AF"
                                                             }}
                                                         >
                                                             {ang.titulo}
@@ -4261,6 +4305,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                     ))}
                                                 </div>
                                                 {(() => {
+                                                    if (batchCount > 1) return null;
                                                     const sel = ANGULOS_2027.find(a => a.id === selectedAngle);
                                                     if (!sel) return null;
                                                     return (
@@ -4277,7 +4322,7 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                                                     );
                                                 })()}
                                             </div>
-                                            <button className="btn-primary" style={{ width: "100%", justifyContent: "center", background: activeProject?.primaryColor }} onClick={() => handleGenerate(selectedAngle, batchCount)} disabled={isLoading}>{isLoading ? <Loader2 className="animate-spin" /> : <><Sparkles /> Generar Creativos</>}</button>
+                                            <button className="btn-primary" style={{ width: "100%", justifyContent: "center", background: activeProject?.primaryColor }} onClick={() => handleGenerate(selectedAngle, batchCount, batchAngles)} disabled={isLoading}>{isLoading ? <Loader2 className="animate-spin" /> : <><Sparkles /> Generar Creativos</>}</button>
                                             {isLoading && genProgress && (
                                                 <div style={{ marginTop: 12 }}>
                                                     <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "#A6A8B6", marginBottom: 6 }}>
