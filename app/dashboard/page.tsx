@@ -5297,21 +5297,10 @@ REMINDER OF THE STRICT RULES: ${formato2027.reglas} Variation ${index + 1}`
                             <h1 style={{ fontSize: 32, fontWeight: 900, marginBottom: 40, borderBottom: "1px solid rgba(255,255,255,0.1)", paddingBottom: 20 }}>Tutoriales de ClickAds</h1>
                             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 40 }}>
                                 <div className="glass-card" style={{ padding: 24 }}>
-                                    <h3 style={{ fontSize: 20, fontWeight: 700, marginBottom: 16 }}>Tutorial para instalar API KEY #1</h3>
+                                    <h3 style={{ fontSize: 20, fontWeight: 700, marginBottom: 16 }}>Tutorial para conectar APIMart</h3>
                                     <div style={{ position: "relative", paddingBottom: "56.25%", height: 0 }}>
                                         <iframe
-                                            src="https://www.loom.com/embed/5f7aac1db4324dcca9e04965846c98b4"
-                                            frameBorder="0"
-                                            allowFullScreen
-                                            style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%", borderRadius: 12 }}>
-                                        </iframe>
-                                    </div>
-                                </div>
-                                <div className="glass-card" style={{ padding: 24 }}>
-                                    <h3 style={{ fontSize: 20, fontWeight: 700, marginBottom: 16 }}>Tutorial para instagram API KEY #2</h3>
-                                    <div style={{ position: "relative", paddingBottom: "56.25%", height: 0 }}>
-                                        <iframe
-                                            src="https://www.loom.com/embed/0dda97d5c28940b9b3b9a1526890e731"
+                                            src="https://www.loom.com/embed/0e903e132b8b4b1f860818d93a85aade"
                                             frameBorder="0"
                                             allowFullScreen
                                             style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%", borderRadius: 12 }}>
