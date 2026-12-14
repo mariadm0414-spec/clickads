@@ -449,7 +449,7 @@ export default function Home() {
                         No gana el que hace el anuncio perfecto. <span style={{ color: "#A084FF" }}>Gana el que prueba 100 y se queda con el que vende.</span>
                     </p>
                     <p style={{ fontSize: isMobile ? 16 : 17, color: "#A6A8B6", maxWidth: 640, margin: "0 auto 36px", lineHeight: 1.6 }}>
-                        Cargas tu producto una vez y descargas tus anuncios con ángulos de venta distintos, con tu marca y listos para Meta.
+                        Deja de quemar presupuesto en el mismo anuncio cansado. Cargas tu producto una vez y descargas tus anuncios con ángulos de venta distintos, con tu marca y listos para Meta.
                     </p>
 
                     <a href="#precio" className="btn-primary btn-cta" style={{ background: "#6E38F7", borderRadius: 100, padding: "16px 40px", display: "inline-flex", flexDirection: "column", alignItems: "center", gap: 2, textDecoration: "none", border: "none", boxShadow: "0 12px 32px rgba(110, 56, 247, 0.28)" }}>
@@ -502,6 +502,58 @@ export default function Home() {
                 </div>
             </section>
 
+            {/* Dolores: justo después del hero (problema → agitación → salida) */}
+            <section id="dolores" style={{ padding: isMobile ? "64px 20px" : "80px 24px", background: "#101216", position: "relative", zIndex: 3, borderTop: "1px solid rgba(255,255,255,0.05)", borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
+                <div style={{ maxWidth: 800, margin: "0 auto", textAlign: "center" }}>
+                    <div style={{ color: "#FF6B70", fontSize: 12, fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 16 }}>
+                        Si vendes con Meta Ads, esto te suena
+                    </div>
+                    <h2 style={{ fontSize: "clamp(28px, 5vw, 48px)", fontWeight: 900, marginBottom: 16, lineHeight: 1.15 }}>
+                        Le estás pagando a Meta por anuncios <span style={{ color: "#FF6B70" }}>que ya nadie mira</span>.
+                    </h2>
+                    <p style={{ fontSize: isMobile ? 16 : 18, color: "#A6A8B6", maxWidth: 620, margin: "0 auto 40px", lineHeight: 1.6 }}>
+                        Y cada día que lo dejas corriendo, es plata que sale de tu bolsillo y no vuelve.
+                    </p>
+
+                    <div style={{ display: "flex", flexDirection: "column", gap: 16, textAlign: "left", marginBottom: 56 }}>
+                        {[
+                            "Le metes presupuesto a un anuncio, pasan 3 días y no entra ni una venta. Y no sabes si el problema es el producto, el público o la imagen.",
+                            "Tu anuncio ganador se quemó en una semana y no tienes nada listo para reemplazarlo. Las ventas caen mientras tú vuelves a abrir Canva.",
+                            "Te quedas hasta la madrugada diseñando 3 imágenes, las subes con ilusión y al otro día no tienen ni un clic.",
+                            "Le pagas a un diseñador, tarda una semana y te entrega 4 piezas bonitas que no venden.",
+                            "Abres la Biblioteca de anuncios y tu competencia tiene 40 anuncios activos. Tú sigues con los mismos 3 de hace un mes.",
+                            "Ya empiezas a pensar que el problema eres tú, o que «Meta ya no sirve»."
+                        ].map((q, idx) => (
+                            <div key={idx} style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255, 107, 112, 0.18)", borderRadius: 16, padding: isMobile ? "18px 20px" : "22px 28px", display: "flex", alignItems: "flex-start", gap: 16 }}>
+                                <AlertCircle size={24} color="#FF6B70" style={{ flexShrink: 0, marginTop: 2 }} />
+                                <span style={{ fontSize: isMobile ? 16 : 18, color: "#E5E7EB", fontWeight: 600, lineHeight: 1.45 }}>{q}</span>
+                            </div>
+                        ))}
+                    </div>
+
+                    <div style={{ background: "linear-gradient(135deg, rgba(110, 56, 247, 0.1), rgba(124, 58, 237, 0.05))", border: "1px solid rgba(110, 56, 247, 0.4)", borderRadius: 24, padding: isMobile ? "28px 22px" : "40px", position: "relative", overflow: "hidden", textAlign: "left" }}>
+                        <div style={{ position: "absolute", top: "-50%", left: "-50%", width: "200%", height: "200%", background: "radial-gradient(circle at center, rgba(110, 56, 247,0.15) 0%, transparent 60%)", pointerEvents: "none" }}></div>
+                        <h3 style={{ fontSize: isMobile ? 22 : 26, fontWeight: 800, color: "#fff", marginBottom: 16, position: "relative", zIndex: 2, lineHeight: 1.25 }}>
+                            El problema no es tu producto. <span style={{ color: "#A084FF" }}>Es que estás probando muy poco.</span>
+                        </h3>
+                        <p style={{ fontSize: isMobile ? 16 : 18, color: "#D1D5DB", lineHeight: 1.7, position: "relative", zIndex: 2, marginBottom: 16 }}>
+                            En Meta la mayoría de los creativos no funciona. El ganador aparece después de probar muchos ángulos. Si pruebas 3 anuncios al mes, estás apostando tu presupuesto a tener suerte.
+                        </p>
+                        <p style={{ fontSize: isMobile ? 16 : 18, color: "#D1D5DB", lineHeight: 1.7, position: "relative", zIndex: 2, marginBottom: 24 }}>
+                            La salida no es pasar más noches en Canva. Es probar más, más rápido, sin que te cueste la vida.
+                        </p>
+                        <p style={{ fontSize: isMobile ? 18 : 20, color: "#fff", fontWeight: 700, position: "relative", zIndex: 2 }}>
+                            Eso es <span style={{ color: "#A084FF", fontWeight: 900 }}>ClickAds</span>: 100 anuncios con ángulos distintos en minutos, para que encuentres el ganador antes de que se te acabe el presupuesto.
+                        </p>
+                    </div>
+                    <div style={{ marginTop: 40, display: "flex", justifyContent: "center" }}>
+                        <a href="#precio" className="btn-primary btn-cta pulse-btn" style={{ background: "#6E38F7", borderRadius: 12, padding: "16px 32px", fontSize: 18, fontWeight: 700, boxShadow: "0 0 50px rgba(110, 56, 247,0.5), inset 0 1px 0 rgba(255,255,255,0.2)", display: "inline-flex", alignItems: "center", gap: 8, textDecoration: "none" }}>
+                            Quiero dejar de quemar presupuesto →
+                        </a>
+                    </div>
+                </div>
+            </section>
+
             {/* No somos ChatGPT: un anuncio a la vez vs 100 de golpe */}
             <section id="no-somos-chatgpt" style={{ padding: isMobile ? "8px 20px 72px" : "16px 24px 100px", position: "relative", zIndex: 3 }}>
                 <div style={{ maxWidth: 1000, margin: "0 auto", textAlign: "center" }}>
@@ -524,7 +576,7 @@ export default function Home() {
                                 <div style={{ width: 56, height: 56, borderRadius: 10, background: "#2A2B35" }} />
                             </div>
                             <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 10, fontSize: 15, color: "#A6A8B6" }}>
-                                {["Escribes un prompt, esperas, corriges y repites", "Cada anuncio sale distinto a tu marca", "Pruebas 2 o 3 ideas y te cansas"].map(t => (
+                                {["Una tarde entera de prompts para sacar 3 anuncios", "Cada uno sale con otros colores: tu marca se ve improvisada", "Pruebas 2 ideas, no venden y concluyes que «Meta no sirve»"].map(t => (
                                     <li key={t} style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
                                         <span style={{ color: "#FF6B70", fontWeight: 700, lineHeight: 1.4 }}>✕</span><span style={{ lineHeight: 1.4 }}>{t}</span>
                                     </li>
@@ -671,46 +723,6 @@ export default function Home() {
             </section>
 
             
-{/* Preguntas / Problemas Section */}
-            <section style={{ padding: "80px 24px", background: "#101216", position: "relative", zIndex: 3, borderTop: "1px solid rgba(255,255,255,0.05)", borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
-                <div style={{ maxWidth: 800, margin: "0 auto", textAlign: "center" }}>
-                    <h2 style={{ fontSize: "clamp(28px, 5vw, 48px)", fontWeight: 900, marginBottom: 40, lineHeight: 1.2 }}>
-                        ¿Te identificas con alguna de estas situaciones?
-                    </h2>
-                    
-                    <div style={{ display: "flex", flexDirection: "column", gap: 20, textAlign: "left", marginBottom: 60 }}>
-                        {[
-                            "¿Lanzas campañas en Meta Ads pero no logras ventas rentables?",
-                            "¿Sientes que tus creativos se 'queman' muy rápido y necesitas estar cambiando constantemente?",
-                            "¿Pierdes horas diseñando en Canva o esperando a que tu diseñador te entregue imágenes?",
-                            "¿Ves cómo tu competencia escala mientras tú te quedas atrás con los mismos anuncios de siempre?"
-                        ].map((q, idx) => (
-                            <div key={idx} style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(110, 56, 247, 0.2)", borderRadius: 16, padding: "24px 32px", display: "flex", alignItems: "center", gap: 20 }}>
-                                <AlertCircle size={28} color="#FF6B70" style={{ flexShrink: 0 }} />
-                                <span style={{ fontSize: 18, color: "#E5E7EB", fontWeight: 600 }}>{q}</span>
-                            </div>
-                        ))}
-                    </div>
-
-                    <div style={{ background: "linear-gradient(135deg, rgba(110, 56, 247, 0.1), rgba(124, 58, 237, 0.05))", border: "1px solid rgba(110, 56, 247, 0.4)", borderRadius: 24, padding: "40px", position: "relative", overflow: "hidden" }}>
-                        <div style={{ position: "absolute", top: "-50%", left: "-50%", width: "200%", height: "200%", background: "radial-gradient(circle at center, rgba(110, 56, 247,0.15) 0%, transparent 60%)", pointerEvents: "none" }}></div>
-                        <h3 style={{ fontSize: 24, fontWeight: 800, color: "#fff", marginBottom: 16, position: "relative", zIndex: 2 }}>
-                            La verdad es simple: <span style={{ color: "#A084FF" }}>Necesitas MÁS imágenes y MÁS ángulos.</span>
-                        </h3>
-                        <p style={{ fontSize: 18, color: "#D1D5DB", lineHeight: 1.7, position: "relative", zIndex: 2, marginBottom: 24 }}>
-                            Para encontrar el anuncio ganador que escale tu negocio, necesitas probar múltiples variaciones, textos y enfoques visuales. No basta con una o dos imágenes.
-                        </p>
-                        <p style={{ fontSize: 20, color: "#fff", fontWeight: 700, position: "relative", zIndex: 2 }}>
-                            Y eso es exactamente lo que puedes lograr en minutos con <span style={{ color: "#A084FF", fontWeight: 900 }}>ClickADS</span>.
-                        </p>
-                    </div>
-                    <div style={{ marginTop: 40, display: "flex", justifyContent: "center" }}>
-                        <a href="#precio" className="btn-primary btn-cta pulse-btn" style={{ background: "#6E38F7", borderRadius: 12, padding: "16px 32px", fontSize: 18, fontWeight: 700, boxShadow: "0 0 50px rgba(110, 56, 247,0.5), inset 0 1px 0 rgba(255,255,255,0.2)", display: "inline-flex", alignItems: "center", gap: 8, textDecoration: "none" }}>
-                            Generar mis primeros 100 creativos →
-                        </a>
-                    </div>
-                </div>
-            </section>
 
 
 
@@ -1638,8 +1650,8 @@ export default function Home() {
             {/* Pricing Section */}
             <section style={{ padding: "120px 24px", background: "transparent", scrollMarginTop: "100px" }} id="precio" >
                 <div style={{ maxWidth: 1100, margin: "0 auto", textAlign: "center" }}>
-                    <h2 style={{ fontSize: "clamp(32px, 5vw, 48px)", fontWeight: 900, marginBottom: 16 }}>Empieza a escalar tu Ecommerce hoy</h2>
-                    <p style={{ fontSize: 18, color: "#A6A8B6", marginBottom: 40 }}>Acceso inmediato a todas las herramientas. Sin contratos.</p>
+                    <h2 style={{ fontSize: "clamp(32px, 5vw, 48px)", fontWeight: 900, marginBottom: 16 }}>Un solo anuncio quemado te cuesta más que $27</h2>
+                    <p style={{ fontSize: 18, color: "#A6A8B6", marginBottom: 40 }}>Acceso inmediato a todas las herramientas. Pago único, sin mensualidades.</p>
 
                     {/* Nota personal: por qué es pago único */}
                     <div style={{ maxWidth: 700, margin: "0 auto 48px", textAlign: "left", background: "rgba(110, 56, 247, 0.08)", border: "1px solid rgba(110, 56, 247, 0.28)", borderRadius: 20, padding: isMobile ? 24 : 32 }}>
