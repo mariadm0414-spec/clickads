@@ -17,46 +17,50 @@ export async function POST(req: Request) {
             process.env.SUPABASE_SERVICE_ROLE_KEY!
         );
 
-        // Registro abierto: cualquier persona puede crear su cuenta, sin necesidad de
-        // estar previamente en la lista de compradores autorizados (authorized_users
-        // ya NO se usa como filtro de acceso, solo queda como registro/perfil).
+        // Registro solo para compradores: el correo debe estar en authorized_users
+        // con status 'active'. Ahí lo ponen los webhooks de Whop y Hotmart al comprar
+        // (o Maria a mano en Supabase). Las cuentas que ya existen en Supabase Auth
+        // siguen entrando por /login sin cambios.
+        // ilike ignora mayúsculas; escapamos _ y % para que no actúen como comodines.
+        const likeEmail = cleanEmail.replace(/[\\%_]/g, (c: string) => "\\" + c);
+        const { data: buyer } = await supabaseAdmin
+            .from('authorized_users')
+            .select('email, full_name, status')
+            .ilike('email', likeEmail)
+            .maybeSingle();
+
+        if (!buyer || buyer.status !== 'active') {
+            return NextResponse.json({
+                error: "Este correo no tiene una compra de ClickAds. Usa el mismo correo con el que pagaste o compra tu acceso en clickads.tech."
+            }, { status: 403 });
+        }
 
         // 1. Crear el usuario en Supabase Auth (usando Admin para saltar confirmación)
-        const { data: userData, error: authError } = await supabaseAdmin.auth.admin.createUser({
+        const { error: authError } = await supabaseAdmin.auth.admin.createUser({
             email: cleanEmail,
             password: password,
             email_confirm: true,
-            user_metadata: { full_name: full_name || "" }
+            user_metadata: { full_name: full_name || buyer.full_name || "" }
         });
 
         if (authError) {
-            // Si ya existe, lo actualizamos por si acaso
+            // Si la cuenta ya existe NO cambiamos su contraseña desde aquí (eso dejaría
+            // a cualquiera tomar una cuenta ajena sabiendo solo el correo).
             if (authError.message.includes("already registered") || authError.message.includes("already exists")) {
-                const { data: { users } } = await supabaseAdmin.auth.admin.listUsers();
-                const existingUser = users.find(u => u.email?.toLowerCase() === cleanEmail);
-
-                if (existingUser) {
-                    await supabaseAdmin.auth.admin.updateUserById(existingUser.id, {
-                        password: password,
-                        user_metadata: { full_name: full_name || existingUser.user_metadata?.full_name || "" }
-                    });
-                } else {
-                    return NextResponse.json({ error: "El usuario ya existe pero no se pudo actualizar." }, { status: 400 });
-                }
-            } else {
-                return NextResponse.json({ error: authError.message }, { status: 400 });
+                return NextResponse.json({
+                    error: "Ya tienes una cuenta con este correo. Inicia sesión o usa \"¿Olvidaste tu contraseña?\"."
+                }, { status: 409 });
             }
+            return NextResponse.json({ error: authError.message }, { status: 400 });
         }
 
-        // 2. Registrar/actualizar el perfil en authorized_users (ya no filtra el acceso,
-        //    pero otras partes de la app —como la foto de perfil— siguen leyendo de aquí).
-        await supabaseAdmin
-            .from('authorized_users')
-            .upsert({
-                email: cleanEmail,
-                full_name: full_name || "",
-                status: 'active'
-            }, { onConflict: 'email' });
+        // 2. Guardar el nombre que escribió en su perfil de authorized_users.
+        if (full_name) {
+            await supabaseAdmin
+                .from('authorized_users')
+                .update({ full_name })
+                .ilike('email', likeEmail);
+        }
 
         return NextResponse.json({ message: "Registro completado con éxito" });
 
