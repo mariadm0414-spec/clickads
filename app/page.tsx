@@ -12,6 +12,7 @@ import Link from "next/link";
 import MetaPixel from "@/app/components/MetaPixel";
 import { fbq, CLICKADS_PRICE, CLICKADS_CURRENCY } from "@/app/lib/metaPixel";
 import { Sparkles, Zap, Shield, Clock, Brain, AlertCircle, ShoppingCart, MessageSquare, Plus, Database, Download, Wifi, Battery, ChevronLeft, ChevronRight, Video, ShieldAlert, Layout, Play, Pause } from "lucide-react";
+import { ANGULOS_2027 } from "./dashboard/angulos2027";
 
 // ── Constants ─────────────────────────────────────────────────────────────
 const MONTHLY_CHECKOUT_URL = "https://whop.com/checkout/plan_ycgSfKGL5ZsIb";
@@ -651,6 +652,47 @@ export default function Home() {
                             </ul>
                         </div>
                     </div>
+                </div>
+            </section>
+
+            {/* Siempre subimos los ángulos que más se están vendiendo (ejemplo: Formatos 2027) */}
+            <section id="angulos-que-venden" style={{ padding: isMobile ? "8px 20px 72px" : "16px 24px 100px", position: "relative", zIndex: 3 }}>
+                <div style={{ maxWidth: 1100, margin: "0 auto", textAlign: "center" }}>
+                    <div style={{ color: "#A084FF", fontSize: 12, fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 16 }}>
+                        Y aparte de todo
+                    </div>
+                    <h2 style={{ fontFamily: "var(--font-display)", fontSize: "clamp(30px, 5vw, 52px)", fontWeight: 800, lineHeight: 1.1, letterSpacing: "-0.02em", color: "#fff", margin: "0 auto 16px", maxWidth: 860 }}>
+                        Siempre subimos los ángulos que <span style={{ color: "#A084FF" }}>más se están vendiendo</span>.
+                    </h2>
+                    <p style={{ fontSize: isMobile ? 17 : 20, color: "#A6A8B6", maxWidth: 720, margin: "0 auto 40px", lineHeight: 1.5 }}>
+                        Cuando un formato empieza a vender en Meta, lo agregamos a ClickAds para que lo uses con tu producto en un clic. Sin pagar de nuevo. El último ejemplo: los <strong style={{ color: "#fff", fontWeight: 700 }}>{ANGULOS_2027.length} Formatos de Venta 2027</strong>, que ya están dentro de la app.
+                    </p>
+
+                    <div style={{ display: "grid", gridTemplateColumns: isMobile ? "repeat(2, 1fr)" : "repeat(4, 1fr)", gap: isMobile ? 12 : 20, textAlign: "left" }}>
+                        {ANGULOS_2027.filter(a => [1, 2, 5, 7, 10, 15, 20, 21].includes(a.numero)).map(a => (
+                            <div key={a.id} style={{ background: "#101216", border: "1px solid #2A2B35", borderRadius: 18, overflow: "hidden", display: "flex", flexDirection: "column" }}>
+                                <div style={{ aspectRatio: "4 / 5", background: "#0C0D11", overflow: "hidden" }}>
+                                    <img src={a.referencia} alt={`Ejemplo del formato ${a.titulo}`} loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "top", display: "block" }} />
+                                </div>
+                                <div style={{ padding: isMobile ? "10px 12px 14px" : "14px 16px 18px" }}>
+                                    <div style={{ fontSize: 11, fontWeight: 700, color: "#A084FF", letterSpacing: "0.06em", textTransform: "uppercase", marginBottom: 4 }}>Formato 2027 · #{a.numero}</div>
+                                    <div style={{ fontFamily: "var(--font-display)", fontSize: isMobile ? 15 : 17, fontWeight: 700, color: "#fff", lineHeight: 1.25 }}>{a.titulo}</div>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+
+                    <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 8, margin: "28px auto 0", maxWidth: 900 }}>
+                        {ANGULOS_2027.filter(a => ![1, 2, 5, 7, 10, 15, 20, 21].includes(a.numero)).map(a => (
+                            <span key={a.id} style={{ padding: "6px 14px", borderRadius: 100, background: "rgba(110, 56, 247, 0.08)", border: "1px solid rgba(110, 56, 247, 0.25)", color: "#C9CBD6", fontSize: 13, fontWeight: 500 }}>
+                                {a.titulo}
+                            </span>
+                        ))}
+                    </div>
+
+                    <p style={{ fontSize: 15, color: "#8B8E9C", maxWidth: 640, margin: "28px auto 0", lineHeight: 1.5 }}>
+                        Pagas una vez y cada ángulo nuevo que subamos te llega sin costo extra, para siempre.
+                    </p>
                 </div>
             </section>
 
@@ -1589,6 +1631,20 @@ export default function Home() {
                                 desc: "Cada nueva función, template y mejora que agreguemos. Sin costo extra. Para siempre.",
                                 val: "Incalculable",
                                 icon: <Sparkles size={20} />
+                            },
+                            {
+                                num: "5",
+                                title: "Plantilla de Campaña de Testeo 100 → 3 → 1",
+                                desc: "Cómo subir tus 100 anuncios a Meta, cuánto presupuesto ponerle, cuándo pausar, cómo quedarte con los 3 mejores y escalar tu ganador con «Replicar ganadores».",
+                                val: "$47",
+                                icon: <Zap size={20} />
+                            },
+                            {
+                                num: "6",
+                                title: "Arranque en 15 Minutos por WhatsApp",
+                                desc: "Te acompañamos por WhatsApp a conectar tu clave de APIMart y a sacar tu primer lote de anuncios. No te quedas trabado en la configuración.",
+                                val: "$37",
+                                icon: <MessageSquare size={20} />
                             }
                         ].map((item, i) => (
                             <div key={i} style={{
@@ -1689,7 +1745,10 @@ export default function Home() {
                                 { t: "Aniquilador de Objeciones", v: "$129" },
                                 { t: "Whatsapp Closer & Simulator", v: "$249" },
                                 { t: "SUPER BONUS: Investigación IA", v: "$199" },
-                                { t: "BONUS: Updates de por Vida", v: "Incalculable" }
+                                { t: "BONUS: Updates de por Vida", v: "Incalculable" },
+                                { t: "BONUS: Plantilla de Campaña de Testeo 100 → 3 → 1", v: "$47" },
+                                { t: "BONUS: Arranque en 15 Minutos por WhatsApp", v: "$37" },
+                                { t: "Garantía de 7 días: 100 anuncios o te devolvemos tu dinero", v: "Cero riesgo" }
                             ].map((item, idx) => (
                                 <div key={idx} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 15, borderBottom: idx !== 9 ? "1px solid rgba(255,255,255,0.03)" : "none", paddingBottom: idx !== 9 ? 16 : 0 }}>
                                     <div style={{ color: "#fff", display: "flex", alignItems: "center", gap: 12 }}>
@@ -1762,6 +1821,7 @@ export default function Home() {
                             {[
                                 "Acceso inmediato a la plataforma",
                                 "Todos los bonus incluidos",
+                                "Garantía de 7 días sin preguntas",
                                 "Acceso de por vida (Pago único)",
                                 "Soporte y actualizaciones"
                             ].map(feat => (
@@ -1811,6 +1871,13 @@ export default function Home() {
                         <Shield size={16} /> CERO RIESGO PARA TI
                     </div>
                     <h2 style={{ fontSize: "clamp(32px, 5vw, 48px)", fontWeight: 900, marginBottom: 32 }}>Garantía de Funcionamiento 72hs</h2>
+                    <div style={{ background: "rgba(110, 56, 247, 0.08)", border: "1px solid rgba(110, 56, 247, 0.35)", borderRadius: 24, padding: "28px 24px", margin: "0 auto 40px", maxWidth: 640 }}>
+                        <div style={{ fontSize: 12, fontWeight: 800, color: "#A084FF", letterSpacing: "0.12em", marginBottom: 10 }}>+ SEGUNDA GARANTÍA</div>
+                        <h3 style={{ fontSize: "clamp(22px, 3.5vw, 30px)", fontWeight: 800, color: "#fff", marginBottom: 12, lineHeight: 1.2 }}>100 anuncios en 7 días o te devolvemos tu dinero</h3>
+                        <p style={{ fontSize: 16, color: "#A6A8B6", lineHeight: 1.6 }}>
+                            Si en 7 días no tienes tus primeros 100 anuncios con tu marca, o simplemente no te gustó, nos escribes y te devolvemos los $27. Sin preguntas.
+                        </p>
+                    </div>
                     <p style={{ fontSize: 14, fontStyle: "italic", color: "#6B6E7B", marginBottom: 48 }}>
                         ClickADS no es para curiosos. Es para dueños de productos físicos que quieren escalar con volumen real.
                     </p>
@@ -1860,11 +1927,11 @@ export default function Home() {
                             },
                             {
                                 q: "¿Tiene algún límite de creación?",
-                                a: "No. Como conectas tu propia API de Google AI Studio (que es gratuita en su capa estándar), no tienes límites arbitrarios de la plataforma."
+                                a: "No. Conectas tu propia clave de APIMart y pagas la IA directamente, a precio de costo: unos centavos por imagen, sin créditos ni mensualidades de nuestra parte. En la app tienes un tutorial para conectarla en minutos."
                             },
                             {
                                 q: "¿Hay algún plan gratuito para probar?",
-                                a: "No ofrecemos plan free. Ofrecemos algo mejor: Garantía de Funcionamiento. Si la app presenta errores técnicos que impidan su uso, te devolvemos el 100% de tu dinero."
+                                a: "No ofrecemos plan free. Ofrecemos algo mejor: dos garantías. La de Funcionamiento: si la app presenta errores técnicos que impidan su uso, te devolvemos el 100% de tu dinero. Y la de 7 días: si en 7 días no tienes tus primeros 100 anuncios o no te gustó, te devolvemos los $27 sin preguntas."
                             }
                         ].map(f => <FaqItem key={f.q} q={f.q} a={f.a} />)}
                     </div>
