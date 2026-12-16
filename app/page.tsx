@@ -443,8 +443,8 @@ export default function Home() {
 
                     <h1 style={{ fontSize: "clamp(40px, 7vw, 76px)", fontWeight: 800, lineHeight: 1.05, letterSpacing: "-0.03em", margin: "0 auto 28px", color: "#fff", maxWidth: 940 }}>
                         Crea +100 anuncios que venden <span style={{ color: "#A084FF" }}>en menos de 5 minutos</span>.
-                        <span style={{ display: "block", marginTop: isMobile ? 12 : 16, fontSize: "clamp(22px, 3.6vw, 40px)", fontWeight: 700, lineHeight: 1.15, letterSpacing: "-0.02em", color: "#A084FF", textWrap: "balance" }}>
-                            (Mientras ChatGPT te hace uno solo)
+                        <span style={{ display: "block", marginTop: isMobile ? 12 : 16, fontSize: "clamp(22px, 3.6vw, 40px)", fontWeight: 700, lineHeight: 1.15, letterSpacing: "-0.02em", color: "#fff", textWrap: "balance" }}>
+                            (Mientras <span style={{ color: "#A084FF" }}>ChatGPT</span> te hace uno solo)
                         </span>
                     </h1>
 
